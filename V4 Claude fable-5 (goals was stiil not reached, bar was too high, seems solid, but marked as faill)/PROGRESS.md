@@ -1,0 +1,73 @@
+# PROGRESS
+
+## Summary
+A complete, playable low-poly 3D Sonic open-zone game ("Emerald Plains Zone") running in the browser via three.js.
+The zone is ~2 km across and is **completely fixed**: terrain uses a constant seed (1991) + authored landmarks; every
+object placement is authored or uses a fixed-seed generator. Nothing changes between sessions except your progress.
+(The only use of `Math.random` is for cosmetic particle spray, which never affects gameplay or the world.)
+
+## Architecture
+| File | Role |
+|---|---|
+| `src/game/utils.ts` | fixed-seed RNG, value noise, math, segment/polygon helpers |
+| `src/game/terrain.ts` | authored heightfield, exact triangle height sampling, terrain mesh, region names, map image |
+| `src/game/layout.ts` | THE ZONE: every ring, spring, rail, loop, enemy, collectible, challenge, NPC |
+| `src/game/world.ts` | colliders + spatial grid, rails/loops (`Path`), trees/rocks/flowers, decorations, sky |
+| `src/game/models.ts` | low-poly procedural models (Sonic, badniks, NPCs, Chao, gimmicks) |
+| `src/game/game.ts` | engine: physics, player states, entities, boss, cyloop, challenges, camera, HUD data, maps |
+| `src/game/audio.ts` | WebAudio synth SFX + fixed chiptune |
+| `src/game/input.ts` | keyboard / mouse / pointer-lock / gamepad |
+| `src/game/save.ts` | save schema, migration, missions |
+| `src/components/HUD.tsx`, `src/App.tsx` | UI overlay, menus |
+
+## Zone landmarks
+Emerald Plaza (hub, shrine, Chao garden, Tails) • Mt. Aurora (summit rail, Knuckles) • Sky Spire + sky islands •
+Windy Mesas • Colossus Arena (boss) • Crystal Lake (water running, island emerald) • Pinball Meadow (bumpers, fans, balloons) •
+Ancient Ruins (pillar climb) • Whispering Forest (blitz) • Sunset Coast (pier, coastal rail, Amy) • 4 Towers • secret ocean islet.
+
+## Changelog
+- v1.0 Foundation + all core systems + zone content.
+- v1.1 Missions (20), ghost replays, speed lines, tutorial panel, ring milestones.
+- v1.2 Light Speed Dash, sky dome + animated water, fireflies, grind SFX, idle animation, speedrun stat,
+  bug fixes (homing bounce cut by jump release, rail endpoint re-attach loop, instanced-mesh culling, Ctrl+W hazard).
+- v2.0 Alive Cast & Social Sandbox Update:
+  - Added `src/game/social.ts` and `src/game/dialogDb.ts` with 12 playable/interactable Sonic characters (Tails, Knuckles, Amy, Shadow, Dr. Eggman, Rouge, Metal Sonic, Big & Froggy, Blaze, Silver, Vector, Cream & Cheese).
+  - Built interactive branching dialogue & choice system (`[1-9]` keys or click), per-character affinity (`-100..+100`), dynamic titles, and Chronicles log.
+  - Added live 3D Character Duels ("Beat their ass" mode) with Rival Boss HP bar, projectiles, knockouts, and win counters.
+  - Added the Master Emerald & Altar at Mountain Base: trick Knuckles with 5 schemes or defeat him to steal the Master Emerald, carry it on Sonic's back for Master Overdrive, frame Rouge/Eggman, or fence it to Eggman/Rouge/Shadow.
+  - Added Amy Marriage & Divorce arc (alimony, Chao custody), Sonadow Romance arc (Confess -> Boyfriends -> Chaos Husbands + Chaos Control `[G]`), and Eggman Empire Alliance (Badnik truce, 5 Imperial Ranks, Orbital Laser `[G]`, or betrayal).
+  - Added 3D Companion follow/assist system, 3-way Companion Crossover Banter, 3D overhead speech bubbles, and live Zone Comms gossip.
+
+- v3.0 Interactive RPG Update:
+  - Replaced the flat one-line-after-another dialogue with a real **tree engine**. Options can nest into sub-choices, so
+    characters can ask questions back ("Do you want to get punched into orbit?" → *Yes* → you get launched for real).
+  - Added a compact **effect DSL** so authoring hundreds of *mechanical* actions is cheap. Tokens like
+    `r+50 b sp sh iv L P q Z N F K B $ c tp W T M D S H E X R C G g Ge Gr Gs f !` map to real gameplay changes.
+  - Authored 6 content packs (`actsA.ts` … `actsF.ts`) of branching actions for all 12 characters, plus the existing
+    topic/flirt/roast pools — the dialog footer and pause menu show exact discovered/total counts at runtime.
+  - Options are paged 7 at a time so the 9-slot layout is preserved (7 actions + More/Back + Close).
+  - Added **AFFAIRS**: NPCs walk over to visit each other and hold two-sided conversations in the world.
+  - Fixed: chatter repetition & readability, long-label clipping, fake "dialogs seen" counter, and the
+    Master-Emerald-survives-death bug (it now drops back to the altar).
+
+- v4.0 Combinatorial Content Engine:
+  - `src/game/genActs.ts` deterministically generates content by crossing a 55-entry world SUBJECT database with
+    hand-written per-character VOICE template sets — no randomness, identical every session.
+  - Per character: ask-about trees (52 × 3 acts), 24 mechanical requests, 10 dare trees, 10 story chains,
+    24 compliments, 15 insults → ~290 actions each, ~3,900 total (~2,800 mechanical), plus 528 generated
+    NPC↔NPC banter exchanges and 30+ barks per character. Total unique line count ~10,200 (live-computed, shown in UI).
+  - Root dialog menu reorganized into categories to keep the 9-slot layout usable; `[0]` is Back, `[8]` is More.
+  - Night behavior: some characters sleep after dark, others become night owls.
+
+- v4.1 Living-World RPG Update:
+  - 12 quest chains with live objective tracking (region/speed/stat-delta checks), HUD tracker, rewards, missions.
+  - Dynamic "Current events" dialogue topics generated from actual world state (emerald holder, marriages, factions,
+    collection progress, latest headline) voiced per character.
+  - 20 fixed-stance debates per character with agree/argue/bet branches (bets only pay against dissenters).
+  - Physical night routines: sleepers walk home and lie down; Shadow & Rouge patrol at night.
+  - Counters (live in pause menu): ~5,000 total actions, ~3,000 mechanical, ~12,000 unique lines.
+  - Fixes: missions array truncation, Back/More key clash.
+
+## Status
+All CORE systems implemented and building. EXPANSION systems listed in TASKS.md implemented.
+Verified: production build passes. Runtime verified by code review (no browser available in the build environment).

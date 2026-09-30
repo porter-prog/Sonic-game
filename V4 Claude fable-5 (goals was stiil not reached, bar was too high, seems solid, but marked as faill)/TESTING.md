@@ -1,0 +1,84 @@
+# TESTING
+
+## Automated
+- `npm run build` — must pass (verified after every major change).
+
+## Manual test checklist
+### Movement
+- [ ] Start in Emerald Plaza, run with WASD; speed readout rises to ~168 km/h.
+- [ ] Shift boost → ~300 km/h, aura + speed lines, gauge drains, refills from rings.
+- [ ] Space: jump; hold for higher; tap again for double jump; third tap air dash.
+- [ ] In air near badnik: reticle appears, Space homes in, bounce, chain counter.
+- [ ] Hold C on ground → spin dash charge; release → rolling, badniks die on contact.
+- [ ] C in air → stomp, shockwave breaks rocks/badniks.
+- [ ] Run downhill → accelerate; uphill → decelerate; steep cliff at low speed blocks.
+
+### Gimmicks
+- [ ] Springs (hub diagonal spring lands on emerald platform).
+- [ ] Dash panels on the 4 roads. East Road loop (enter at speed along road).
+- [ ] Tower spiral rails reach top → "Tower activated" and map icons appear.
+- [ ] Sky Spire rail → sky islands → purple emerald → long descending rail to hub.
+- [ ] Pinball Meadow bumpers, fans lift, balloons bounce.
+- [ ] Dash panels at Lakeshore → run on water to island emerald; slow down → splash & respawn.
+
+### Systems
+- [ ] Get hit with rings → rings scatter, recollectable; hit with 0 rings → checkpoint respawn.
+- [ ] Monitors: rings / shield (magnet) / speed shoes / invincibility / boost.
+- [ ] Star posts set checkpoint; pause → Return to Checkpoint.
+- [ ] Time trial: E at yellow beam, pass gates, medal awarded, best saved; retry shows ghost.
+- [ ] Blitz: E at red beam, defeat N badniks before timer.
+- [ ] Egg Colossus: enter arena; jump over shockwaves; home into 3 orbs; Red emerald cage opens.
+- [ ] Cyloop (hold F, run a circle) around badniks / glyph stone / Colossus.
+- [ ] Tricks: R after spring → score + boost; landing toast.
+- [ ] 7 emeralds + 50 rings → X → Super Sonic; rings drain; reverts at 0.
+- [ ] Missions complete toasts; pause → Missions tab shows checkmarks.
+- [ ] Reload page → progress retained (emeralds, red rings, chao, trials, settings).
+
+### Latest additions
+- [ ] Press E next to a ring line (not near an NPC/challenge) → Light Speed Dash chains through rings.
+- [ ] Beat a time trial with a medal, restart it → translucent ghost ball follows your best route.
+- [ ] Let the day pass to night (~6 min) → stars, moon, fireflies in forest/lake/ruins/plaza; sky dome & fog shift colors.
+- [ ] Stand still 6 s → Sonic taps his foot.
+- [ ] Ride a tower rail to the top → no re-attach loop at the rail end.
+- [ ] Homing attack then release Space immediately → full bounce height is kept.
+- [ ] Talk to any of the 12 characters (`[E]`) → interactive choice menu opens; press `1–9` or click options to talk, flirt, roast, duel, gift, or team up.
+- [ ] Choose `[4] Beat Knuckles' ass!` or `[5] Trick Knuckles` → defeat or distract Knuckles, then press `[E]` on the Master Emerald altar to steal the Master Emerald.
+- [ ] Talk to Amy → `[5] Propose & Marry Amy` (with 50 rings) → then talk again and choose `[5] Demand an immediate DIVORCE` → alimony & Chao custody event triggers.
+- [ ] Talk to Shadow → `[5] Confess to Shadow (Sonadow Route)` across 4 stages → unlocks Chaos Control on `[G]` and Chaos Husbands status.
+- [ ] Talk to Eggman → `[5] UNITE WITH EGGMAN` → Badniks stop hurting Sonic and `[G]` calls an Egg Fleet Orbital Strike.
+- [ ] Pause (`Esc`) → `Characters` tab → inspect all 12 characters' titles/affinity and test `Warp ▶` to jump straight to any character.
+
+### v3 — Dialogue trees, actions & living cast
+- [ ] Talk to Knuckles → pick the "punched into orbit" option → choose **Yes** → Sonic is physically launched into the sky (press R for tricks).
+- [ ] Any option with a `Choices ▸` tag opens a sub-menu; `↩ Back to main topics` returns to the root list.
+- [ ] `📜 More options…` pages through that character's full action list (page X/Y shown bottom-right).
+- [ ] Options marked `Action` visibly change the world (rings, boost, shield, shoes, quake, night skip, flickies, companions, warps…).
+- [ ] New/undiscovered options show a `✦`; the footer shows `Unique lines discovered: X/Y` and the number left.
+- [ ] Pause → Characters shows the same counter with a progress bar and the total authored action count.
+- [ ] Wait ~15s in the open world → two characters hold a two-sided conversation (bubbles if nearby, Zone Comms panel if far).
+- [ ] Zone Comms lines stay readable (~16s) and don't repeat until the pool cycles.
+- [ ] Steal the Master Emerald, then die (drown or take a hit at 0 rings) → the emerald returns to the altar and Sonic respawns WITHOUT it.
+
+### v4.1 — Quests, news, debates, routines
+- [ ] Talk to any character → first slot offers `📜 [QUEST]`; accept → HUD tracker appears top-right with progress pips.
+- [ ] Objectives advance from real play (visit region / hit speed / collect rings / smash badniks…); completion pays rings & affinity and logs to Chronicles.
+- [ ] `📰 Current events` topics change after you marry/divorce, steal the emerald, join Eggman, or finish quests.
+- [ ] `🗣️ Debates`: same character always holds the same stance; betting 10 rings only pays when they disagreed.
+- [ ] After dark, Big/Cream/Tails/Amy/Vector physically walk home and lie down asleep; they get up at dawn.
+
+### v4 — Generated content engine
+- [ ] Talk to any character → root menu shows categories (⚡ Requests / 💬 Ask about / 🎲 Dares / 📖 Stories / 😊 Compliments / 💢 Insults / ⭐ Signature / 💖 Heart-to-heart).
+- [ ] Enter "Ask about…" → ~50 subjects, each with 2 follow-ups; replies are in that character's voice.
+- [ ] Enter "Requests" → all 24 options run real mechanics (rings, boost, launches, warps, time-slow, night skip, spars…).
+- [ ] Dares offer Do it / Double stakes / Chicken out with different outcomes.
+- [ ] Stories chain across 3 parts and pay a reward at the end.
+- [ ] `[0]` goes back a level; `[8]` pages; both work by keyboard and click.
+- [ ] Pause → Characters shows ~3,900 actions / ~10,200 lines and your discovered count.
+- [ ] At night, Big/Cream/Tails/Amy/Vector show sleepy barks; Shadow/Rouge show night-owl lines.
+- [ ] Reload → same subjects, same replies, same order (deterministic).
+
+### Determinism
+- [ ] Reload twice: trees, rings, enemies and terrain are in identical positions.
+
+### Performance
+- [ ] 60 FPS on mid-range GPU at render scale 1.0; lower render scale / disable shadows in settings if needed.

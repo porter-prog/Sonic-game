@@ -1,0 +1,82 @@
+# TASKS — Low-Poly Sonic: Emerald Plains Zone
+
+Legend: [x] done • [ ] todo • Status tag: CORE / EXPANSION / EXPERIMENT
+
+## Phase 1 — Foundation
+- [x] CORE Project structure (React + Vite + Tailwind + three.js), single-file build
+- [x] CORE Game loop with dt clamp + adaptive physics sub-stepping (anti-tunneling at 300+ km/h)
+- [x] CORE Sonic controls: run (momentum, slope physics, skid), jump (variable height), double jump, air dash
+- [x] CORE Spin dash (charge + release, rolling with slope acceleration), stomp
+- [x] CORE Homing attack w/ target selection + reticle + chain bonus
+- [x] CORE Boost (ground + air boost), boost gauge, refilled by rings / badniks / tricks
+- [x] CORE Third-person camera: mouse/pointer-lock/drag/gamepad, auto-follow, speed-based FOV/distance, terrain clipping, shake
+- [x] CORE Low-poly procedural rendering (flat-shaded, vertex-colored terrain, checkered Green Hill cliffs)
+- [x] CORE Collision: exact triangle heightfield, AABB boxes, cylinders, spatial hash grid, ceilings, steep-wall blocking
+- [x] CORE HUD: rings, time, score, speed (km/h), boost gauge, emeralds, minimap
+- [x] CORE Error handling (try/catch in loop, WebGL failure screen, safe localStorage)
+
+## Phase 2 — Core systems
+- [x] CORE Fixed, deterministic zone (fixed seeds, hand-authored landmarks) — identical every session
+- [x] CORE Rings (instanced), respawn when far away, scatter-on-hit & recollect
+- [x] CORE Springs, dash panels, dash rings, bumpers, updraft fans, balloons
+- [x] CORE Grind rails (auto-propelled, slope-aware, jump off) and scripted loop-de-loops
+- [x] CORE Badniks: Motobug (patrol/chase), Buzz Bomber (hover/shoot) + respawn
+- [x] CORE Damage, invulnerability, shield, checkpoints (star posts), drowning / out-of-bounds respawn
+- [x] CORE Water running above ~100 km/h
+- [x] CORE Save system (localStorage) with schema migration
+
+## Phase 3 — Expansion
+- [x] EXPANSION 7 Chaos Emeralds with unlock conditions (climb, trial, boss, red rings, water run, sky rails)
+- [x] EXPANSION Super Sonic (7 emeralds + 50 rings; ring drain; faster; invincible; music speed-up)
+- [x] EXPANSION Egg Colossus boss (stomp shockwaves, 3 weak-point orbs, rematches with best time)
+- [x] EXPANSION 4 Time Trials with medals + best times
+- [x] EXPANSION Time-trial ghost replays of your best run
+- [x] EXPANSION 2 Badnik Blitz challenges
+- [x] EXPANSION 4 Towers (spiral rails) that reveal quadrant collectibles on the map
+- [x] EXPANSION Cyloop (Frontiers-style lasso): kills enemies, breaks monitors, awakens glyphs, hits boss, spawns rings
+- [x] EXPANSION 20 Red Star Rings, 12 Lost Chao (appear in the Chao Garden), 8 Glyph Stones
+- [x] EXPANSION Air tricks after springs/dash rings/rails (score + boost)
+- [x] EXPANSION NPCs (Tails, Knuckles, Amy) with progress-aware dialogue
+- [x] EXPANSION 20 Missions (achievements)
+- [x] EXPANSION Day/night cycle, sun/moon/stars, drifting clouds
+- [x] EXPANSION Ambient life: bird flocks, jumping fish, freed flickies, windmills, swaying sunflowers, wandering Chao
+- [x] EXPANSION Region name banners, big zone map, rotating minimap w/ icons
+- [x] EXPANSION Synth SFX + fixed chiptune music loop
+- [x] EXPANSION Pause menu: progress/completion %, missions, settings, controls
+- [x] EXPANSION Gamepad support
+- [x] EXPANSION Speed lines overlay, boost aura, particles
+- [x] EXPANSION First-time tutorial panel, ring milestones
+- [x] EXPANSION Light Speed Dash (E near rings zips along ring trails)
+- [x] EXPANSION Gradient sky dome, fog matched to horizon, animated low-poly water waves (shader injection)
+- [x] EXPANSION Night fireflies (fixed positions), rail grind sound, Sonic idle foot-tap animation
+- [x] EXPANSION All-Emeralds speedrun timer stat
+- [x] CORE Fixes: variable-jump no longer cuts homing bounce; rail endpoint boarding rules (no attach/detach loops)
+- [x] EXPANSION 12 Iconic Sonic Characters in the zone: Tails, Knuckles, Amy, Shadow, Dr. Eggman, Rouge, Metal Sonic, Big & Froggy, Blaze, Silver, Vector, Cream & Cheese
+- [x] EXPANSION Interactive Branching Dialogue & Choice Hub (`1-9` keys or mouse click) with affinity meters & dynamic titles
+- [x] EXPANSION Live 3D Character Duels ("Beat their ass" mode) against any of the 12 characters with Rival Boss HP bar, attacks & knockouts
+- [x] EXPANSION Master Emerald & Stepped Altar behind Knuckles: Trick Knuckles (5 schemes) or beat him up, physically steal & carry the Master Emerald, return it, blame Rouge/Eggman, or sell/entrust it to Eggman, Rouge, or Shadow
+- [x] EXPANSION Marry Amy & Divorce Amy system (wedding ceremony, alimony debt, Chao custody battle, remarriage)
+- [x] EXPANSION Sonadow Romance Arc (Confess to Shadow -> Boyfriends -> Soulmates -> Chaos Husbands + Dual Chaos Control)
+- [x] EXPANSION Unite with Dr. Eggman (Eggman Empire faction, Badniks stand down, 5 Imperial Ranks, Orbital Strike, or Double-Cross Betrayal)
+- [x] EXPANSION Active 3D Companion System (any character can follow Sonic, fight badniks, and trigger 3-way Crossover Banter with other NPCs)
+- [x] EXPANSION `[G]` Special Power: Chaos Control (time-slow + warp dash) & Egg Fleet Orbital Laser
+- [x] EXPANSION 3D Overhead Speech Bubbles, Live Zone Comms Gossip Banner, Big Fishing Minigame, Metal Sonic Reprogramming, Pause Menu Characters & Fast-Warp Tab, 30 Missions
+
+## v3 — Dialogue Trees, Mechanical Actions & Living Cast
+- [x] CORE Real branching DIALOGUE TREE engine (`src/game/acts.ts` + `actsA–F.ts`): every option can open sub-choices, e.g. Knuckles' "Do you want to get punched into orbit?" → **Yes** actually launches Sonic into the sky.
+- [x] CORE Data-driven EFFECT system (~45 effect verbs: rings, boost, shoes, shield, invincibility, orbit-launch, quake, time-slow, night-skip, flickies, pickpocket, companion toggle, warp, trick, marry, divorce, sonadow, hack, faction, Master Emerald transfers, fights, KO…). Every authored action can run real world mechanics.
+- [x] EXPANSION 6 content packs of branching actions across all 12 characters (paged 7-at-a-time, 9 slots kept: 7 actions + More/Back + Close).
+- [x] EXPANSION Autonomous NPC↔NPC AFFAIRS: characters physically walk to visit each other and hold two-sided conversations as 3D speech bubbles; distant pairs show on the Zone Comms panel.
+- [x] FIX Zone chatter no longer repeats until the whole pool is exhausted, and stays on screen 16s (was 7.5s) so it is readable.
+- [x] FIX Long option labels now wrap instead of being cut off.
+- [x] FIX Unique-line counter is now a real Set of discovered line IDs (`seen[]`) with "✦ new" markers, an X/Y readout in the dialog footer, and a progress bar in the pause menu.
+- [x] FIX Dying/drowning while carrying the Master Emerald now DROPS it back to Knuckles' altar (no more respawning with it).
+
+## Next up
+- [ ] Wall running on mesa cliffs
+- [ ] Drift with drift-boost
+- [ ] Per-character quest chains with multi-step objectives
+- [ ] Scheduled daily routines (NPCs sleep at night, work at dawn)
+- [ ] More badnik types (turret, shielded) and a second boss
+- [ ] Grind-rail switching (left/right)
+- [ ] Controller rebinding UI
