@@ -1510,20 +1510,10 @@ export class Game {
       // while the dialog still SOLD it ("Even a tyrant deserves a hot tub!", 6 parts)
       // and the house-production table still lists eggman → badnikcore. The offer and
       // the economy expect the villa, so the contradictory migration is gone.
-      // RESTORE v17 (Г3): the hangar roof no longer vanishes — inside, it fades to a
-      // ghost so the ceiling stays visible while the camera can still see Sonic.
-      // The gate slides up automatically when Sonic approaches the doorway.
+      // RESTORE v17 (Г8, по вердикту владельца): крыша НЕ прозрачная и не исчезает —
+      // she is solid and double-sided; внутри виден настоящий потолок, камера в
+      // помещениях и так подтягивается близко. Остаётся только ролл-ап ворот.
       if (st.s.kind === "workshop") {
-        const roof = st.obj.getObjectByName("cutawayRoof") as THREE.Mesh | undefined;
-        if (roof) {
-          const m = roof.material as THREE.MeshLambertMaterial;
-          const inside = this.homeVisit === st.s.id;
-          const target = inside ? 0.22 : 1;
-          m.opacity = Math.abs(m.opacity - target) < 0.02 ? target : damp(m.opacity, target, 6, dt);
-          m.transparent = m.opacity < 0.999; // fully opaque again -> no alpha-sorting artifacts
-          m.depthWrite = m.opacity > 0.6;
-          roof.visible = true;
-        }
         const door = st.obj.getObjectByName("hangarDoor") as THREE.Mesh | undefined;
         if (door) {
           const doorDist = Math.hypot(this.p.x - st.s.x, this.p.z - (st.s.z + 8.2));
@@ -3668,7 +3658,11 @@ export class Game {
         Math.hypot(st.s.x - this.p.x, st.s.z - this.p.z) < (STRUCTURES[st.s.kind as keyof typeof STRUCTURES].w / 2 + 6));
       if (eggSt) {
         const egg = this.ents.find((e) => e.npcId === "eggman");
-        if (egg) {
+        // RESTORE v17 (Г12): if Eggman HIMSELF is standing right here, talk to the
+        // man, not his door — the building menu only opens when he's away/KO'd.
+        if (egg && egg.pos.distanceTo(this.p) < 7.5 && (egg.koTimer ?? 0) <= 0) {
+          /* fall through to the normal NPC interaction below */
+        } else if (egg) {
           this.openBuildingDialog(eggSt, egg, `🥚 ${STRUCTURES[eggSt.s.kind as keyof typeof STRUCTURES].name} — alarms hum behind the plating.`);
           this.homeCooldown = 0.8;
           return;
@@ -6908,7 +6902,9 @@ export class Game {
         const eggNear = this.structs.find((st) => st.s.owner === "eggman" &&
           ["base", "factory", "mine", "turret"].includes(st.s.kind) &&
           Math.hypot(st.s.x - this.p.x, st.s.z - this.p.z) < (STRUCTURES[st.s.kind as keyof typeof STRUCTURES].w / 2 + 6));
-        if (eggNear) prompt = `🥚 [E] Mess with the ${STRUCTURES[eggNear.s.kind as keyof typeof STRUCTURES].name}`;
+        // RESTORE v17 (Г12): the live Eggman standing nearby outranks his door.
+        const eggHere = this.ents.find((e) => e.npcId === "eggman" && (e.koTimer ?? 0) <= 0 && e.pos.distanceTo(this.p) < 7.5);
+        if (eggNear && !eggHere) prompt = `🥚 [E] Mess with the ${STRUCTURES[eggNear.s.kind as keyof typeof STRUCTURES].name}`;
       }
       // RESTORE v17 (Б8): banking prompt at the ORIGINAL plaza shrine.
       if (!prompt && Math.hypot(L.shrine[0] - this.p.x, L.shrine[2] - this.p.z) < 12) {

@@ -666,7 +666,7 @@ export function buildStructureModel(kind: string, tier = 1, ownerColor = "#4a6ac
     // facade — that coplanarity was the "front wall flicker". Dedicated material
     // (not the shared cache) so the game can fade it while Sonic is inside.
     const roofArch = add(new THREE.CylinderGeometry(9.5, 9.5, 17.4, 14, 1, false, 0, Math.PI),
-      new THREE.MeshLambertMaterial({ color: "#a9b4c2", flatShading: true }), 0, 6.9, 0, "cutawayRoof");
+      new THREE.MeshLambertMaterial({ color: "#a9b4c2", flatShading: true, side: THREE.DoubleSide }), 0, 6.9, 0, "cutawayRoof");
     roofArch.rotation.z = Math.PI / 2; roofArch.rotation.y = Math.PI / 2;
     if (tier >= 4) {
       // T4 defence turret protects the whole campus.

@@ -157,3 +157,29 @@ Also continue to improve dialog system adding more rpg-like story and super-acti
 > строк — оригинальная идея была про интересные диалоги и механики. Варианты: удалить /
 > супер-сжать до базовых категорий (одно действие или мини-древо, только уникальное).
 > ПОКА оставлен свёрнутым в «Hang out…»; владелец посмотрит и решит.
+
+
+---
+
+# Промпт v9 (gpt-5.6 sol xhigh) — уникальные здания, тиры, экономика Эггмана, Egg Carrier
+
+```
+ok few things, first make buildings actualy uniqe not just same, workshop shoud look like workshop\hangar for plane, eggman bases, mines and turrets like bases, mines and turrets, and so on all other buildings too, also workshop\eggman base shoud have few tiers and improve with each tier, like for example tails workshow first just hangar, then add run way for plane, then add palm trees on sides of runway, then extend workshop with lab, etc.
+
+now about eggman: few problems here
+1. eggman constantly starts war when he -80 or lower, when he gets beaten he shoud reset to 0.
+2. Eggman builds too fast, make him make his base first then mines for resources, then factorys for buiding eggcariers and so on.
+(important moment without base eggman can't build anything, and without mines he can't build factorys and produse things, eggman need spend parts, cores, chaos drives. Colossus, like final-boss or big robot he can't respawn in area, eggman need to build them too.
+Eggman can have muliple bases (first base free for him) multiple mines, and factorys, he can make them anywhere on the island but to build it he need to fly there himself first.
+Rename curent eggcarrier we have into eggtank, real Eggcarrier is a huge flying fortress that has super laser, and lot of weapons.
+Also make anonsment about eggman attacks or building\tails buildings too less flashy, not in top of the screen but under map, there also move hp of eggmobiles, eggtanks and eggcarrier(can be only one) make two closable menus here one for eggman transports\robots attack, and one scrollable for all buildings.
+
+and again as always continue developing dialogs and super actions, and new game mechanics for them. (also have separate tabs in dialors for destraction\rade\robing one for all characters tab and one for eggman)
+```
+
+> Сверка (сессия 21): ВСЕ пункты v9 живы в базе — war reset 0 при личном поражении;
+> цепочка база(беспл.)→шахты→фабрики с parts/cores/drives; Colossus строится (BUILDCOL);
+> строитель сам летит к месту (18 u/s, y+4); carrier→eggtank + летающий Egg Carrier
+> с супер-лазером (кэп 1); анонсы под картой + два закрываемых меню Attacks/Buildings;
+> вкладка «⚔ Raid / Rob / Destroy» в диалогах; тиры мастерской T1 ангар → T2 полоса →
+> T3 пальмы → T4 лаборатория+турель (перестроены в Б5/Г1-Г4).
