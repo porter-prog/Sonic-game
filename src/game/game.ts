@@ -491,6 +491,9 @@ export class Game {
         // "destroyed the Egg..." raid flag that v5 wrote but later versions dropped.
         const demoFlag = `destroyed the ${def.name}`;
         if (!soc.raidFlags.includes(demoFlag)) soc.raidFlags.push(demoFlag);
+        // RESTORE v17 (audit step 8): "Strip Miner" checks worldEvents for "Egg Mine",
+        // but no version ever logged a world event for demolishing a structure.
+        addWorldEvent(soc, `Sonic demolished the ${def.name}.`);
         // Mines are his income: smashing one hurts far more than a turret.
         const sting = st.s.kind === "mine" ? 16 : st.s.kind === "factory" ? 14 : 7;
         if (st.s.kind === "mine") {
