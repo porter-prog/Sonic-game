@@ -340,7 +340,7 @@ export function superTree(id: string, aff: number, ctx: SuperCtx): Act[] {
       out.push(["🔧 Order all repair robots to the worst-damaged structure", "Priority override! Patch the biggest hole first!", "EGGREPAIRALL a+2"]);
     }
     if (eggBuildings.length) out.push(["🐜 Authorize guard badniks for my installations (4 parts, 1 core)",
-      "Tiny defenders at every door! Let the hedgehog try now!", "EGGGAURD rep-4", undefined, R("eggstock:4", "eggcore:1")]);
+      "Tiny defenders at every door! Let the hedgehog try now!", "EGGGUARD rep-4", undefined, R("eggstock:4", "eggcore:1")]);
     out.push(["🚨 Reorganize troop priorities…", "Base first, factories second, mines third. But I can rotate!", "", [
       ["🛡️ Rotate every idle unit to defend the HQ", "All units, protect the main base! Nothing gets through!", "ORDER:defend a+2"],
       ["🚨 Send idle units to patrol my mines", "Circus patrols around every mine shaft. Go!", "ORDER:patrol a+2"],

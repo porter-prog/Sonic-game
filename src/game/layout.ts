@@ -17,15 +17,22 @@ export interface NPCSpec { id: NPCId; name: string; p: V3; yaw: number }
 export function emeraldSpots(): V3[] {
   const r = mulberry32(777);
   const out: V3[] = [];
-  let guard = 0;
-  while (out.length < 7 && guard++ < 9000) {
-    const a = r() * Math.PI * 2, d = 130 + r() * 860;
-    const x = Math.cos(a) * d, z = Math.sin(a) * d;
-    const h = heightAt(x, z);
-    if (h < 4 || h > 120) continue;                       // land only, no water, not underwater
-    if (Math.hypot(x, z) < 150) continue;                 // not inside the plaza
-    if (out.some((p) => Math.hypot(p[0] - x, p[2] - z) < 240)) continue; // spread out
-    out.push([x, h + 2.5, z]);
+  // RESTORE v17 (deep audit v9→v10): the original single pass could return FEWER
+  // than 7 spots, and the caller then pushed only the white emerald as id 6 —
+  // leaving id gaps, so some emeralds never existed and 7/7 was impossible.
+  // Progressive relaxation guarantees seven spots deterministically.
+  for (const spacing of [240, 140, 80, 40]) {
+    let guard = 0;
+    while (out.length < 7 && guard++ < 9000) {
+      const a = r() * Math.PI * 2, d = 130 + r() * 860;
+      const x = Math.cos(a) * d, z = Math.sin(a) * d;
+      const h = heightAt(x, z);
+      if (h < 4 || h > 120) continue;                       // land only, no water, not underwater
+      if (Math.hypot(x, z) < 150) continue;                 // not inside the plaza
+      if (out.some((p) => Math.hypot(p[0] - x, p[2] - z) < spacing)) continue; // spread out
+      out.push([x, h + 2.5, z]);
+    }
+    if (out.length >= 7) break;
   }
   return out;
 }
@@ -127,22 +134,23 @@ export function buildLayout() {
   spring(G(48, -20), [0, 0.85, -0.53], 50);
   // All seven Chaos Emeralds spawn at fixed-but-randomised land positions each session is identical.
   const spots = emeraldSpots();
+  // RESTORE v17 (deep audit v9→v10): v10 randomised the locations (kept — it feeds
+  // the emerald-hunt economy) but silently DROPPED v9's puzzle gates and left hints
+  // pointing at landmarks the gems no longer occupy. The v9 conds are back on top
+  // of the random spots, and every hint now tells the truth.
   const emNames: [string, string, EmeraldSpec["cond"], string][] = [
     ["#27e05a", "Green Emerald", "none", "Search the open island — it isn't in a landmark this time."],
-    ["#2f7bff", "Blue Emerald", "none", "Track the blue glow somewhere on dry land."],
+    ["#2f7bff", "Blue Emerald", "trial_hill", "Track the blue glow on dry land. Sealed until you earn a Hill Sprint medal."],
     ["#ffe23a", "Yellow Emerald", "none", "A yellow light hides inland."],
-    ["#ff3040", "Red Emerald", "none", "Red light, open ground, no shelter nearby."],
+    ["#ff3040", "Red Emerald", "guardian", "Red light on open ground. Sealed until the Egg Colossus falls."],
     ["#3ff0ff", "Cyan Emerald", "none", "Cyan sparkle away from the coast."],
     ["#b04cff", "Purple Emerald", "none", "Purple glint in the interior plains."],
-    ["#f2f6ff", "White Emerald", "redrings", "Collect 10 Red Star Rings to unlock the Plaza shrine."],
+    ["#f2f6ff", "White Emerald", "redrings", "Collect 10 Red Star Rings to break its seal."],
   ];
   spots.forEach((p, i) => {
     const [color, name, cond, hint] = emNames[i] ?? emNames[0];
     L.emeralds.push({ id: i, p, color, name, cond, hint });
   });
-  if (spots.length < 7) {
-    L.emeralds.push({ id: 6, p: [0, 11, -48], color: "#f2f6ff", name: "White Emerald", cond: "redrings", hint: "Collect 10 Red Star Rings to unlock the Plaza shrine." });
-  }
   L.redRings.push([54, 22, -40]);
   ringArc([48, 10, -22], [48, 22, -46], 8, 8);
   L.windmills.push(G(-60, -40), G(70, 50));

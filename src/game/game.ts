@@ -777,7 +777,7 @@ export class Game {
     const inVault = soc.bankEmeralds?.includes(sight.emerald);
     const sonicHas = soc.carriedEmeralds.includes(sight.emerald);
     // Puzzles and character guardians make a gem far harder to take - Eggman knows this.
-    const sealed = this.puzzleLocked(sight.emerald) ? 22 : 0;
+    const sealed = this.puzzleLocked(sight.emerald) || !this.emeraldUnlocked(sight.emerald) ? 22 : 0;
     const warded = this.emeraldGuards(sight.emerald) ? 16 : 0;
     const risk = (inVault ? 25 : sonicHas ? 18 + (this.super ? 20 : 0) : owner ? NPC_META[owner].maxHp * 1.8 + (soc.rel[owner].affinity > 30 ? 5 : 0) : 2) + sealed + warded;
     if (sealed && this.frame % 400 === 0) this.notice(`🌀 Eggman's scouts can't crack the glyph seal on emerald #${sight.emerald + 1}. He waits.`, "#c9a06a");
@@ -1015,11 +1015,10 @@ export class Game {
       const tx = house?.x ?? victim?.pos.x ?? (u.target === "sonic" ? this.p.x : u.x);
       const tz = house?.z ?? victim?.pos.z ?? (u.target === "sonic" ? this.p.z : u.z);
       const dx = tx - u.x, dz = tz - u.z, dist = Math.hypot(dx, dz) || 1;
-      if (this.unitFreezeT <= 0 && dist > def.range * 0.5) {
-        u.x += (dx / dist) * def.speed * dt;
-        u.z += (dz / dist) * def.speed * dt;
-        obj.rotation.y = Math.atan2(dx, dz);
-      }
+      // RESTORE v17 (deep audit v9→v10): v10 bolted its order-movement block on TOP
+      // of the old assault-movement block, so every unit moved twice per frame —
+      // orderless assaults ran at DOUBLE speed and ordered units played tug-of-war
+      // between the victim and the post. One unified movement step below.
       // Eggman's orders override the assault: defend > patrol > hunt.
       const order = soc.orders.find((o) => o.unitId === u.id);
       let gx = tx, gz = tz;
@@ -1086,7 +1085,9 @@ export class Game {
         const shrineDist = Math.hypot(u.x - L.shrine[0], u.z - L.shrine[2]);
         const shrineOpen = (soc.bankEmeralds?.length ?? 0) > 0 && shrineDist < 14 &&
           !soc.structures.some((s) => s.kind === "workshop" && s.owner === "tails" && s.built);
-        if (emerald && !this.emeraldGuards(emerald.id) && !this.puzzleLocked(emerald.id)) {
+        // RESTORE v17 (deep audit v9→v10): sealed emeralds (conds AND glyph seals)
+        // are untouchable for Eggman's units too — the cage is real.
+        if (emerald && !this.emeraldGuards(emerald.id) && !this.puzzleLocked(emerald.id) && this.emeraldUnlocked(emerald.id)) {
           emerald.alive = false; emerald.obj.visible = false;
           soc.orders = soc.orders.filter((o) => o.unitId !== u.id);
           soc.inTransitEmerald = emerald.id; soc.courierUnitId = u.id; soc.eggmanCarrying = true;
@@ -3361,6 +3362,15 @@ export class Game {
       case "emerald": {
         // Some emeralds are sealed behind a puzzle (glyph stones / Cyloop).
         if (this.puzzleLocked(e.id)) { e.cd = 2; break; }
+        // RESTORE v17 (deep audit v9→v10): v9 blocked pickup until the emerald's
+        // cond was met (trial medal / colossus / red rings); v10's rewrite checked
+        // only the glyph seals, so caged emeralds could be grabbed anyway.
+        if (!this.emeraldUnlocked(e.id)) {
+          e.cd = 3;
+          const spec = L.emeralds.find((s) => s.id === e.id)!;
+          this.toast(`🔒 Sealed! ${spec.hint}`, "#ccc");
+          break;
+        }
         // Some emeralds are guarded by a character standing nearby.
         const guard = this.emeraldGuards(e.id);
         if (guard) {
@@ -4618,7 +4628,7 @@ export class Game {
         } else this.notice("🤖 Eggman has nothing to repair.", "#ff8a65");
         continue;
       }
-      if (tk === "EGGGAURD") {
+      if (tk === "EGGGUARD") {
         if (soc.eggmanParts < 4 || soc.eggmanCores < 1) { this.persuadeFailed = "Eggman needs 4 parts and 1 core"; return; }
         soc.eggmanParts -= 4; soc.eggmanCores -= 1;
         if (!soc.raidFlags.includes("egg:guards")) soc.raidFlags.push("egg:guards");
@@ -6327,7 +6337,7 @@ export class Game {
               if (arrived || (e.roamT ?? 0) <= 0) {
                 const found = this.ents.find((en) => en.kind === "emerald" && en.alive && !this.save.emeralds[en.id] &&
                   !soc.npcEmeralds[String(en.id)] && en.pos.distanceTo(e.pos) < 14);
-                if (found && !this.emeraldGuards(found.id) && !this.puzzleLocked(found.id)) {
+                if (found && !this.emeraldGuards(found.id) && !this.puzzleLocked(found.id) && this.emeraldUnlocked(found.id)) {
                   const fid = found.id;
                   const spec = L.emeralds.find((s) => s.id === fid);
                   const banksIt = id === "silver" || id === "cream" || id === "vector" || id === "tails";
