@@ -15,7 +15,7 @@ import {
   type DialogView, type DialogChoice,
 } from "./dialogDb";
 import { ACTS, AFFAIRS, totalActs, totalMechanicActs, type Act } from "./acts";
-import { genAffair, genBarks, VOICE } from "./genActs";
+import { genCategories, genAffair, genBarks, genStats, VOICE } from "./genActs";
 import { QUESTS, questById } from "./quests";
 import { STRUCTURES, ITEMS, UNITS, type ItemId, type Structure } from "./inventory";
 import { snapTree, superTree, barterTree } from "./superActs";
@@ -26,9 +26,12 @@ const POOL_LINES = (Object.values(TOPICS) as [string, string][][]).reduce((s, l)
   + (Object.values(ROASTS) as [string, string][][]).reduce((s, l) => s + l.length, 0);
 // Display only authored, reachable dialogue; generated repetition is world chatter,
 // not content counted toward the player's conversation collection.
-export const TOTAL_ACTIONS = totalActs();
-export const TOTAL_MECH_ACTIONS = totalMechanicActs();
-export const TOTAL_LINES = TOTAL_ACTIONS * 2 + POOL_LINES * 2 + 12 * 6;
+// RESTORE v17 (deep audit v6→v7): v7 dropped the generated layer from the
+// progress denominators — players could exceed the displayed totals.
+const GEN = genStats();
+export const TOTAL_ACTIONS = totalActs() + GEN.acts;
+export const TOTAL_MECH_ACTIONS = totalMechanicActs() + GEN.mech;
+export const TOTAL_LINES = totalActs() * 2 + GEN.strings + POOL_LINES * 2 + 12 * 6;
 
 const GRAV = 52;
 const JUMP = 22;
@@ -4016,7 +4019,11 @@ export class Game {
     }
     root.push(...quests, supCat, snapCat);
     if (barterCat) root.push(barterCat);
-    root.push(sig, news, heart);
+    // RESTORE v17 (deep audit v6→v7): v7 silently CUT ...genCategories(id) here —
+    // the v4 "10000 lines" generative layer (asks/requests/dares/stories/
+    // compliments/insults/debates) sat as dead code for ten versions while the
+    // dialog only served the handwritten packs. Reconnected.
+    root.push(sig, news, ...genCategories(id), heart);
     return root;
   }
 

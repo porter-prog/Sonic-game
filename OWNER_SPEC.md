@@ -81,3 +81,14 @@ CONTINUE WORKING, DON'T STOP UNTIL WE HAVE at least 1200 real actions... And tho
 ```
 
 Мини-ABSOLUTE-MAXIMUM (v2/v3): «The foundation is now stable. Enter ABSOLUTE-MAXIMUM MODE... generate a large list of ambitious expansion ideas... Add as many meaningful systems... Use the entire available run.»
+
+
+---
+
+# Промпт v4 (Claude fable-5) — double-down на контент
+
+> Мини-ABSOLUTE-MAXIMUM + одна строка. Владелец: «опять сильный перебор, но ИИ решил интересно проблему» (генеративный контент genActs).
+
+```
+CONTINUE WITH ACTIONS WE NEED AT LEAST 1200 ACTIONS AND 10000 LINES OVER ALL
+```
