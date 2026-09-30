@@ -7,11 +7,32 @@ export const G = (x: number, z: number, off = 0): V3 => [x, heightAt(x, z) + off
 
 export interface EmeraldSpec { id: number; p: V3; color: string; name: string; cond: "none" | "trial_hill" | "guardian" | "redrings"; hint: string }
 export interface TrialSpec { id: string; name: string; start: V3; gates: V3[]; medals: [number, number, number]; desc: string }
+import type { NPCId } from "./social";
+
 export interface BlitzSpec { id: string; name: string; start: V3; center: [number, number]; radius: number; target: number; time: number }
-export interface NPCSpec { id: "tails" | "knuckles" | "amy"; name: string; p: V3; yaw: number }
+export interface NPCSpec { id: NPCId; name: string; p: V3; yaw: number }
+
+// Emerald spawn points are generated from a FIXED seed, so the island is identical
+// every session while the locations are not hard-coded.
+export function emeraldSpots(): V3[] {
+  const r = mulberry32(777);
+  const out: V3[] = [];
+  let guard = 0;
+  while (out.length < 7 && guard++ < 9000) {
+    const a = r() * Math.PI * 2, d = 130 + r() * 860;
+    const x = Math.cos(a) * d, z = Math.sin(a) * d;
+    const h = heightAt(x, z);
+    if (h < 4 || h > 120) continue;                       // land only, no water, not underwater
+    if (Math.hypot(x, z) < 150) continue;                 // not inside the plaza
+    if (out.some((p) => Math.hypot(p[0] - x, p[2] - z) < 240)) continue; // spread out
+    out.push([x, h + 2.5, z]);
+  }
+  return out;
+}
 
 export const L = {
   start: [0, 8, 40] as V3,
+  masterAltar: [0, 0, 0] as V3,
   rings: [] as V3[],
   springs: [] as { p: V3; dir: V3; power: number }[],
   panels: [] as { p: V3; yaw: number }[],
@@ -104,14 +125,30 @@ export function buildLayout() {
   // tutorial spring platform with green emerald
   box(48, -50, 18, 32, 20, 3, "#d9b27c");
   spring(G(48, -20), [0, 0.85, -0.53], 50);
-  L.emeralds.push({ id: 0, p: [48, 22.5, -58], color: "#27e05a", name: "Green Emerald", cond: "none", hint: "Take the diagonal spring near the plaza." });
+  // All seven Chaos Emeralds spawn at fixed-but-randomised land positions each session is identical.
+  const spots = emeraldSpots();
+  const emNames: [string, string, EmeraldSpec["cond"], string][] = [
+    ["#27e05a", "Green Emerald", "none", "Search the open island — it isn't in a landmark this time."],
+    ["#2f7bff", "Blue Emerald", "none", "Track the blue glow somewhere on dry land."],
+    ["#ffe23a", "Yellow Emerald", "none", "A yellow light hides inland."],
+    ["#ff3040", "Red Emerald", "none", "Red light, open ground, no shelter nearby."],
+    ["#3ff0ff", "Cyan Emerald", "none", "Cyan sparkle away from the coast."],
+    ["#b04cff", "Purple Emerald", "none", "Purple glint in the interior plains."],
+    ["#f2f6ff", "White Emerald", "redrings", "Collect 10 Red Star Rings to unlock the Plaza shrine."],
+  ];
+  spots.forEach((p, i) => {
+    const [color, name, cond, hint] = emNames[i] ?? emNames[0];
+    L.emeralds.push({ id: i, p, color, name, cond, hint });
+  });
+  if (spots.length < 7) {
+    L.emeralds.push({ id: 6, p: [0, 11, -48], color: "#f2f6ff", name: "White Emerald", cond: "redrings", hint: "Collect 10 Red Star Rings to unlock the Plaza shrine." });
+  }
   L.redRings.push([54, 22, -40]);
   ringArc([48, 10, -22], [48, 22, -46], 8, 8);
   L.windmills.push(G(-60, -40), G(70, 50));
   for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2; L.sunflowers.push(G(Math.cos(a) * 32, Math.sin(a) * 32)); }
   for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2 + 0.3; L.totems.push(G(Math.cos(a) * 130, Math.sin(a) * 130)); }
   L.npcs.push({ id: "tails", name: "Tails", p: G(14, 24), yaw: -2.5 });
-  L.emeralds.push({ id: 6, p: [0, 11, -48], color: "#f2f6ff", name: "White Emerald", cond: "redrings", hint: "Collect 10 Red Star Rings to unlock the Plaza shrine." });
 
   // four speed roads out of the hub
   for (let d = 130; d <= 460; d += 110) { panel(d, 0, Math.PI / 2); panel(-d, 0, -Math.PI / 2); panel(0, d, 0); panel(0, -d, Math.PI); }
@@ -149,7 +186,7 @@ export function buildLayout() {
   mRail[0][1] = heightAt(mRail[0][0], mRail[0][2]) + 1.2;
   L.rails.push({ pts: mRail, kind: "rail" });
   ringsOnPath(mRail, 3);
-  L.emeralds.push({ id: 2, p: G(0, -722, 2.5), color: "#ffe23a", name: "Yellow Emerald", cond: "none", hint: "Grind to the summit of Mt. Aurora." });
+
   L.redRings.push(G(-330, -650, 2.5), G(310, -670, 2.5));
   spring(G(-40, -700), [0, 1, 0], 40);
   // north coast secret
@@ -177,7 +214,7 @@ export function buildLayout() {
   const railBC: V3[] = [[200, 169.5, -348], [160, 178, -390], [100, 186, -440], [40, 184, -470]];
   L.rails.push({ pts: railBC, kind: "rail" });
   box(20, -480, 30, 30, 183, 3, "#e8e0ff");
-  L.emeralds.push({ id: 5, p: [16, 186, -486], color: "#b04cff", name: "Purple Emerald", cond: "none", hint: "Climb the Sky Spire and ride the rails across the sky." });
+
   L.dashRings.push({ p: [28, 186, -462], dir: [0.3, 0.5, 0.8], power: 60 });
   const railDown: V3[] = [[30, 184.5, -462], [55, 170, -430], [80, 135, -360], [75, 100, -290], [45, 60, -230], [12, heightAt(12, -175) + 1.4, -175]];
   L.rails.push({ pts: railDown, kind: "rail" });
@@ -186,7 +223,7 @@ export function buildLayout() {
 
   // ============ East: Windy Mesas ============
   L.checkpoints.push({ p: G(540, 70), name: "Mesa Gate" });
-  L.emeralds.push({ id: 1, p: G(560, 40, 2.5), color: "#2f7bff", name: "Blue Emerald", cond: "trial_hill", hint: "Earn any medal in the Hill Sprint time trial." });
+
   for (const [x, z] of [[600, -40], [680, 80], [720, -120], [760, 40], [640, 160]] as [number, number][]) spring(G(x, z), [0, 1, 0], 58);
   L.redRings.push(G(720, -80, 2.5));
   const mesaRail: V3[] = [G(600, -40, 26), G(640, -70, 30), G(690, -100, 28), G(730, -130, 26)];
@@ -202,7 +239,7 @@ export function buildLayout() {
   // Arena springs to reach the Colossus' weak points
   for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI * 2 + 0.4; spring(G(ag[0] + Math.cos(a) * 45, ag[2] + Math.sin(a) * 45), [0, 1, 0], 44); }
   ringCircle(ag[0], ag[2], 70, 24);
-  L.emeralds.push({ id: 3, p: [ag[0], ag[1] + 2.5, ag[2] + 60], color: "#ff3040", name: "Red Emerald", cond: "guardian", hint: "Defeat the Egg Colossus in the arena." });
+
   L.checkpoints.push({ p: G(ag[0] - 110, ag[2] - 30), name: "Arena Gate" });
 
   // ============ West: Crystal Lake ============
@@ -210,7 +247,7 @@ export function buildLayout() {
   panel(-320, 100, -Math.PI / 2); panel(-290, 100, -Math.PI / 2);
   for (let i = 0; i < 16; i++) L.rings.push([-340 - i * 12, 1.4, 100]);
   L.redRings.push([-430, 1.8, 100]);
-  L.emeralds.push({ id: 4, p: G(-560, 100, 2.5), color: "#3ff0ff", name: "Cyan Emerald", cond: "none", hint: "Run across Crystal Lake — keep your speed up!" });
+
   L.redRings.push([-1085, 3.5, 210]);
   box(-1085, 210, 16, 16, 1.6, 4, "#d9b27c");
 
@@ -264,6 +301,20 @@ export function buildLayout() {
   // ============ South: Sunset Coast ============
   L.checkpoints.push({ p: G(20, 760), name: "Sunset Coast" });
   L.npcs.push({ id: "amy", name: "Amy", p: G(40, 770), yaw: 3.0 });
+  // Master Emerald Altar right behind Knuckles at Mountain Base
+  L.masterAltar = G(22, -354);
+  // Expanded cast across the zone (fixed locations)
+  L.npcs.push(
+    { id: "vector", name: "Vector", p: G(-28, 22), yaw: 2.2 },
+    { id: "cream",  name: "Cream",  p: G(-64, 58), yaw: 1.8 },
+    { id: "shadow", name: "Shadow", p: G(ru.x + 35, ru.z + 25), yaw: 0.8 },
+    { id: "rouge",  name: "Rouge",  p: G(-45, -310), yaw: 1.2 },
+    { id: "eggman", name: "Eggman", p: G(ag[0] - 95, ag[2] - 55), yaw: -0.9 },
+    { id: "metal",  name: "Metal Sonic", p: G(530, 48), yaw: -1.4 },
+    { id: "big",    name: "Big",    p: G(-308, 124), yaw: -1.6 },
+    { id: "silver", name: "Silver", p: G(sx + 18, sz + 22), yaw: -0.8 },
+    { id: "blaze",  name: "Blaze",  p: G(-18, -710), yaw: 0.4 }
+  );
   for (let z = 900; z <= 1080; z += 30) box(0, z + 15, 8, 30, 2.4, 1.2, "#a8743f");
   for (let z = 900; z <= 1080; z += 20) L.rings.push([0, 3.8, z]);
   L.redRings.push([0, 4.4, 1092]);

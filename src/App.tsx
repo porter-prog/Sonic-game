@@ -5,9 +5,13 @@ import { L } from "./game/layout";
 import { fmtTime } from "./game/utils";
 import { audio } from "./game/audio";
 import { MISSIONS } from "./game/save";
+import { ALL_NPCS, NPC_META, getDynamicTitle } from "./game/social";
+import { TOTAL_LINES, TOTAL_ACTIONS, TOTAL_MECH_ACTIONS } from "./game/game";
+
+const TOTAL_MECHANIC = TOTAL_MECH_ACTIONS;
 
 type Screen = "loading" | "title" | "playing" | "paused";
-type Tab = "main" | "progress" | "missions" | "settings" | "controls";
+type Tab = "main" | "characters" | "progress" | "missions" | "settings" | "controls";
 
 const CONTROLS: [string, string][] = [
   ["WASD / Arrows / Left Stick", "Run"],
@@ -17,9 +21,13 @@ const CONTROLS: [string, string][] = [
   ["C or Q / B", "Hold: Spin Dash • In air: Stomp"],
   ["F / Y", "Hold: Cyloop — draw a circle!"],
   ["R / LB", "Trick (after springs, dash rings, rails)"],
-  ["E / RB", "Talk • Start challenges • Light Speed Dash (near rings)"],
+  ["E / RB", "Interact / Talk • Steal Master Emerald • Light Speed Dash"],
+  ["1 – 8 Keys / Mouse Click", "Pick a dialogue option or action ([8] = more pages)"],
+  ["0 Key", "Go back one level in a conversation tree"],
+  ["G", "Chaos Control (Sonadow / Master Emerald) or Eggman Orbital Strike"],
   ["X / L3", "Super Sonic (7 emeralds + 50 rings)"],
   ["M / Select", "Zone map"],
+  ["I", "Open inventory cursor; click items to use, I to return"],
   ["V / R3", "Snap camera behind Sonic"],
   ["Esc / P / Start", "Pause"],
 ];
@@ -63,7 +71,7 @@ export default function App() {
       if (screenRef.current === "playing") { if (game.showBigMap) { game.showBigMap = false; return; } pause(); }
       else if (screenRef.current === "paused") resume();
     };
-    const onLock = () => { if (!document.pointerLockElement && screenRef.current === "playing") { lastToggle = performance.now(); pause(); } };
+    const onLock = () => { if (!document.pointerLockElement && screenRef.current === "playing" && !game.dialog && !game.inventoryOpen) { lastToggle = performance.now(); pause(); } };
     let wasLocked = false;
     const onChange = () => { const l = !!document.pointerLockElement; if (wasLocked && !l) onLock(); wasLocked = l; };
     document.addEventListener("pointerlockchange", onChange);
@@ -118,9 +126,9 @@ export default function App() {
           <div className="max-h-[92vh] w-[min(820px,96vw)] overflow-y-auto rounded-3xl border-4 border-yellow-300 bg-gradient-to-b from-blue-800 to-blue-950 p-6 shadow-2xl">
             <div className="mb-4 flex items-center justify-between">
               <div className="text-3xl font-black italic">PAUSED</div>
-              <div className="flex gap-1">
-                {(["main", "progress", "missions", "settings", "controls"] as Tab[]).map((t) => (
-                  <button key={t} onClick={() => setTab(t)} className={`rounded-full px-4 py-1 text-sm font-bold capitalize ${tab === t ? "bg-yellow-300 text-blue-900" : "bg-white/10 hover:bg-white/20"}`}>{t === "main" ? "Menu" : t}</button>
+              <div className="flex flex-wrap gap-1">
+                {(["main", "characters", "progress", "missions", "settings", "controls"] as Tab[]).map((t) => (
+                  <button key={t} onClick={() => setTab(t)} className={`rounded-full px-3.5 py-1 text-sm font-bold capitalize ${tab === t ? "bg-yellow-300 text-blue-900" : "bg-white/10 hover:bg-white/20"}`}>{t === "main" ? "Menu" : t}</button>
                 ))}
               </div>
             </div>
@@ -128,10 +136,80 @@ export default function App() {
             {tab === "main" && (
               <div className="flex flex-col gap-3">
                 <button onClick={resume} className="rounded-xl bg-blue-500 py-3 text-xl font-black italic hover:bg-blue-400">Resume</button>
-                <button onClick={() => { game.respawn(); resume(); }} className="rounded-xl bg-white/10 py-2 font-bold hover:bg-white/20">Return to Checkpoint ({game.checkpointName})</button>
-                <button onClick={() => { game.checkpoint.set(...L.start); game.checkpointName = "Emerald Plaza"; game.respawn(); resume(); }} className="rounded-xl bg-white/10 py-2 font-bold hover:bg-white/20">Warp to Emerald Plaza</button>
+                <button onClick={() => setTab("characters")} className="rounded-xl bg-pink-500/70 py-2.5 font-black italic hover:bg-pink-500">💞 Characters, Relationships & Fast Warp (12 Cast)</button>
+                <button onClick={() => { game.warpTo(game.checkpoint.x, game.checkpoint.z, game.checkpointName); resume(); }} className="rounded-xl bg-white/10 py-2 font-bold hover:bg-white/20">Return to Checkpoint ({game.checkpointName})</button>
+                <button onClick={() => { game.warpTo(L.start[0], L.start[2], "Emerald Plaza"); resume(); }} className="rounded-xl bg-white/10 py-2 font-bold hover:bg-white/20">Warp to Emerald Plaza</button>
                 {game.challenge && <button onClick={() => { game.abortChallenge(); resume(); }} className="rounded-xl bg-red-500/60 py-2 font-bold hover:bg-red-500/80">Abort Challenge</button>}
                 <button onClick={() => { setScreen("title"); }} className="rounded-xl bg-white/10 py-2 font-bold hover:bg-white/20">Title Screen</button>
+              </div>
+            )}
+
+            {tab === "characters" && (
+              <div className="space-y-3 text-xs">
+                <div className="flex flex-wrap gap-2 rounded-xl bg-white/10 p-2.5 font-bold">
+                  <span>Faction: <b className="text-yellow-300 uppercase">{s.social.faction}</b></span>
+                  <span>• Master Emerald: <b className="text-emerald-300 uppercase">{s.social.masterEmerald}</b></span>
+                  <span>• Companion: <b className="text-sky-300">{s.social.companion ? NPC_META[s.social.companion].name : "None"}</b></span>
+                  <span>• Chili Dogs: <b className="text-orange-300">{s.social.chiliDogs} 🌭</b></span>
+                  <span>• Reputation: <b className={s.social.reputation >= 0 ? "text-emerald-300" : "text-red-400"}>{s.social.reputation >= 0 ? "+" : ""}{s.social.reputation} {s.social.reputation >= 60 ? "🦸 Hero" : s.social.reputation <= -30 ? "😈 Villain" : "⚖️ Neutral"}</b></span>
+                  <span>• War: <b className="uppercase text-red-300">{s.social.warState}</b></span>
+                  {s.social.promises.length > 0 && <span>• Open promises: <b className="text-yellow-300">{s.social.promises.length}</b></span>}
+                </div>
+                <div className="rounded-xl bg-black/35 p-2.5 font-bold">
+                  📖 Unique lines discovered: <b className="text-pink-300">{s.social.seen.length}</b> / {TOTAL_LINES}
+                  <span className="opacity-70"> ({Math.max(0, TOTAL_LINES - s.social.seen.length)} still undiscovered)</span>
+                  <div className="mt-1 h-2 overflow-hidden rounded-full bg-white/15">
+                    <div className="h-full bg-pink-400" style={{ width: `${Math.min(100, (s.social.seen.length / TOTAL_LINES) * 100)}%` }} />
+                  </div>
+                  <div className="mt-1 text-[11px] opacity-80">
+                    ⚙️ {TOTAL_ACTIONS} branching actions authored across the cast — {TOTAL_MECHANIC} of them run real world mechanics.
+                  </div>
+                </div>
+                <div className="grid gap-2 md:grid-cols-2">
+                  {ALL_NPCS.map((id) => {
+                    const meta = NPC_META[id];
+                    const r = s.social.rel[id];
+                    const npcSpec = L.npcs.find((n) => n.id === id);
+                    return (
+                      <div key={id} className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2">
+                        <div>
+                          <div className="text-sm font-black" style={{ color: meta.color }}>{meta.name}</div>
+                          <div className="text-[11px] text-yellow-200">{getDynamicTitle(id, s.social)}</div>
+                          <div className="mt-0.5 text-[11px] opacity-80">
+                            Affinity: <b>{r.affinity > 0 ? `+${r.affinity}` : r.affinity}</b> • Wins: <b>{r.wins}</b> • Talks: <b>{r.talks}</b>
+                            {" • "}
+                            <b className={s.social.questsDone.some((q) => q.includes(id)) ? "text-emerald-300" : s.social.quest?.id.includes(id) ? "text-yellow-300" : "opacity-60"}>
+                              {s.social.questsDone.some((q) => q.includes(id)) ? "Quest ✔" : s.social.quest?.id.includes(id) ? "Quest active" : "Quest ▢"}
+                            </b>
+                          </div>
+                        </div>
+                        {npcSpec && (
+                          <button
+                            onClick={() => {
+                              // Warp to wherever they actually are right now (they roam).
+                              const live = game.ents.find((e) => e.npcId === id)?.pos;
+                              game.warpTo(live ? live.x + 4 : npcSpec.p[0] + 3, live ? live.z + 4 : npcSpec.p[2] + 3, meta.homeName);
+                              resume();
+                            }}
+                            className="shrink-0 rounded-lg bg-blue-500/80 px-2.5 py-1.5 font-bold hover:bg-blue-400"
+                          >
+                            Warp ▶
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+                {s.social.worldEvents.length > 0 && (
+                  <div className="rounded-xl bg-black/35 p-2.5">
+                    <div className="mb-1 font-black text-yellow-300">CHRONICLES OF YOUR CHOICES</div>
+                    <div className="max-h-24 space-y-0.5 overflow-y-auto text-[11px] opacity-90">
+                      {s.social.worldEvents.map((ev, i) => (
+                        <div key={i}>• {ev}</div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 

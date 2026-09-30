@@ -1,14 +1,15 @@
 // CORE: unified input (keyboard + mouse + gamepad)
-export type Action = "jump" | "boost" | "spin" | "cyloop" | "interact" | "trick" | "super" | "map" | "pause" | "camReset";
+export type Action = "jump" | "boost" | "spin" | "cyloop" | "interact" | "trick" | "super" | "map" | "pause" | "camReset" | "special" | "inventory";
 
 const KEYMAP: Record<string, Action> = {
   Space: "jump", ShiftLeft: "boost", ShiftRight: "boost", KeyC: "spin", KeyQ: "spin",
-  KeyF: "cyloop", KeyE: "interact", KeyR: "trick", KeyX: "super", KeyM: "map", KeyP: "pause", Escape: "pause", KeyV: "camReset",
+  KeyF: "cyloop", KeyE: "interact", KeyR: "trick", KeyX: "super", KeyM: "map", KeyI: "inventory", KeyP: "pause", Escape: "pause", KeyV: "camReset", KeyG: "special",
 };
 
 export class Input {
   keys = new Set<string>();
-  held: Record<Action, boolean> = { jump: false, boost: false, spin: false, cyloop: false, interact: false, trick: false, super: false, map: false, pause: false, camReset: false };
+  held: Record<Action, boolean> = { jump: false, boost: false, spin: false, cyloop: false, interact: false, trick: false, super: false, map: false, pause: false, camReset: false, special: false, inventory: false };
+  digitPressed: string | null = null;
   pressed = new Set<Action>();
   released = new Set<Action>();
   mouseDX = 0;
@@ -32,6 +33,7 @@ export class Input {
       if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Tab"].includes(ke.code)) ke.preventDefault();
       if (ke.repeat) return;
       this.keys.add(ke.code);
+      if (ke.code.startsWith("Digit")) this.digitPressed = ke.code.slice(5);
       const a = KEYMAP[ke.code];
       if (a) { if (!this.held[a]) this.pressed.add(a); this.held[a] = true; }
     });
@@ -97,6 +99,7 @@ export class Input {
   endFrame() {
     this.pressed.clear();
     this.released.clear();
+    this.digitPressed = null;
     this.mouseDX = 0; this.mouseDY = 0;
   }
 

@@ -35,6 +35,15 @@ export class ColliderGrid {
     this.insert(c, x - r, z - r, x + r, z + r);
     return c;
   }
+  remove(c: Col) {
+    for (const [key, list] of this.map) {
+      const i = list.indexOf(c);
+      if (i >= 0) {
+        list.splice(i, 1);
+        if (list.length === 0) this.map.delete(key);
+      }
+    }
+  }
   near(x: number, z: number): Col[] {
     return this.map.get(this.key(Math.floor(x / this.cell), Math.floor(z / this.cell))) ?? [];
   }

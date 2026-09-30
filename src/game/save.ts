@@ -1,4 +1,6 @@
 // CORE: persistent progress (localStorage)
+import { defaultSocial, ALL_NPCS, type SocialSave } from "./social";
+
 export interface Settings { sens: number; invertY: boolean; sfx: number; music: number; shadows: boolean; scale: number; autoCam: boolean }
 export interface SaveData {
   emeralds: boolean[]; redRings: boolean[]; chao: boolean[]; glyphs: boolean[]; towers: boolean[];
@@ -8,6 +10,7 @@ export interface SaveData {
   settings: Settings;
   missions: boolean[];
   ghosts: Record<string, number[]>;
+  social: SocialSave;
 }
 
 export interface Mission { name: string; desc: string; check: (s: SaveData) => boolean }
@@ -32,6 +35,40 @@ export const MISSIONS: Mission[] = [
   { name: "Gold Rush", desc: "Earn gold on every Time Trial", check: (s) => ["hill", "lake", "ruins", "coast"].every((k, i) => s.trials[k] !== undefined && s.trials[k] <= [14, 34, 20, 22][i]) },
   { name: "Colossus Crusher", desc: "Defeat the Egg Colossus in under 60 seconds", check: (s) => s.guardian && s.guardianBest > 0 && s.guardianBest < 60 },
   { name: "Super Sonic", desc: "Transform into Super Sonic", check: (s) => s.stats.supers >= 1 },
+  { name: "Knuckle Sandwich", desc: "Beat Knuckles in a live 1v1 duel", check: (s) => s.social.rel.knuckles.wins >= 1 },
+  { name: "Grand Emerald Heist", desc: "Trick or beat Knuckles and steal the Master Emerald", check: (s) => s.social.masterEmerald !== "altar" || s.social.rel.knuckles.tricked >= 1 },
+  { name: "Wedding Bells", desc: "Propose to and marry Amy Rose", check: (s) => s.social.rel.amy.marriages >= 1 },
+  { name: "Irreconcilable Speed", desc: "Get divorced from Amy Rose", check: (s) => s.social.rel.amy.divorces >= 1 },
+  { name: "Sonadow Forever", desc: "Confess to Shadow and become a Chaos Couple", check: (s) => s.social.sonadowStage >= 3 },
+  { name: "Ultimate Beatdown", desc: "Defeat Shadow the Hedgehog in a duel", check: (s) => s.social.rel.shadow.wins >= 1 },
+  { name: "Hail the Eggman Empire", desc: "Unite with Dr. Eggman against everyone else", check: (s) => s.social.faction === "eggman" },
+  { name: "Friendly Chrome", desc: "Defeat and reprogram Metal Sonic", check: (s) => s.social.metalReprogrammed },
+  { name: "Zen Angler", desc: "Catch 3 fish with Big the Cat at Crystal Lake", check: (s) => s.social.bigFishCaught >= 3 },
+  { name: "Social Butterfly", desc: "Discover 50 unique dialogue lines", check: (s) => s.social.seenLines >= 50 },
+  { name: "Conversationalist", desc: "Discover 250 unique dialogue lines", check: (s) => s.social.seenLines >= 250 },
+  { name: "Zone Chronicler", desc: "Discover 1,000 unique dialogue lines", check: (s) => s.social.seenLines >= 1000 },
+  { name: "First Errand", desc: "Complete any character quest", check: (s) => s.social.questsDone.length >= 1 },
+  { name: "Freelance Hero", desc: "Complete 6 character quests", check: (s) => s.social.questsDone.length >= 6 },
+  { name: "Everyone's Hero", desc: "Complete all 12 character quests", check: (s) => s.social.questsDone.length >= 12 },
+  { name: "Foreman", desc: "Have any 3 structures built on the island", check: (s) => s.social.structures.length >= 3 },
+  { name: "General Contractor", desc: "Have 6 structures standing at once", check: (s) => s.social.structures.length >= 6 },
+  { name: "Mach 1 Aviation", desc: "Upgrade the Tornado to Level 1", check: (s) => s.social.tornadoLevel >= 1 },
+  { name: "Ace Pilot", desc: "Upgrade the Tornado to Level 3", check: (s) => s.social.tornadoLevel >= 3 },
+  { name: "Demolition Day", desc: "Destroy a hostile Egg structure", check: (s) => s.social.raidFlags.some((f) => f.startsWith("destroyed the Egg")) },
+  { name: "War Is Hell", desc: "Survive a declared war and broker the truce", check: (s) => s.social.warState === "truce" },
+  { name: "Master Thief", desc: "Hold 5 key items at once", check: (s) => Object.keys(s.social.inv).length >= 5 },
+  { name: "Wrecking Ball", desc: "Smash an Egg Mine with your own attacks", check: (s) => s.social.raidFlags.some((f) => f.includes("Egg Mine")) },
+  { name: "Machine Breaker", desc: "Destroy one of Eggman's war machines", check: (s) => s.social.worldEvents.some((e) => e.startsWith("Sonic destroyed an")) },
+  { name: "Island Defender", desc: "Rally another character to defend a home", check: (s) => s.social.worldEvents.some((e) => e.includes("rallied with Sonic")) },
+  { name: "Air Courier", desc: "Complete 3 Tornado air-mail deliveries", check: (s) => s.social.deliveriesDone >= 3 },
+  { name: "Festival Host", desc: "Throw the zone-wide festival with Amy", check: (s) => s.social.worldEvents.some((e) => e.includes("festival")) },
+  { name: "Guardian Pact", desc: "Seal a pact or night patrol with a character", check: (s) => s.social.raidFlags.some((f) => f.startsWith("pact:") || f.startsWith("patrol:")) },
+  { name: "Runway Ready", desc: "Upgrade Tails' Workshop to Tier 2", check: (s) => s.social.structures.some((st) => st.kind === "workshop" && st.owner === "tails" && (st.tier ?? 1) >= 2) },
+  { name: "Research Campus", desc: "Upgrade Tails' Workshop to Tier 4", check: (s) => s.social.structures.some((st) => st.kind === "workshop" && st.owner === "tails" && (st.tier ?? 1) >= 4) },
+  { name: "Strip Miner", desc: "Destroy one of Eggman's Mines", check: (s) => s.social.worldEvents.some((e) => e.includes("Egg Mine")) },
+  { name: "Carrier Down", desc: "Destroy the true Egg Carrier", check: (s) => s.social.worldEvents.some((e) => e.includes("Egg Carrier")) },
+  { name: "No Free Rematch", desc: "Make Eggman rebuild the Egg Colossus", check: (s) => s.social.colossusBuilds >= 1 },
+  { name: "Empire Auditor", desc: "Find Eggman with 3 Mines and a Factory", check: (s) => s.social.structures.filter((st) => st.kind === "mine").length >= 3 && s.social.structures.some((st) => st.kind === "factory") },
 ];
 const KEY = "lowpoly-sonic-emerald-plains-v1";
 
@@ -41,8 +78,9 @@ export function defaultSave(): SaveData {
     trials: {}, blitz: {}, guardian: false, guardianBest: 0,
     stats: { badniks: 0, rings: 0, playTime: 0, maxSpeed: 0, tricks: 0, cyloops: 0, bestChain: 0, distance: 0, loops: 0, railDist: 0, waterDist: 0, supers: 0, allEmeraldsTime: 0 },
     settings: { sens: 1, invertY: false, sfx: 0.6, music: 0.35, shadows: true, scale: 1, autoCam: true },
-    missions: Array(20).fill(false),
+    missions: Array(MISSIONS.length).fill(false),
     ghosts: {},
+    social: defaultSocial(),
   };
 }
 
@@ -53,12 +91,44 @@ export function loadSave(): SaveData {
     if (!raw) return d;
     const s = JSON.parse(raw);
     const fixArr = (a: unknown, n: number) => { const r = Array(n).fill(false); if (Array.isArray(a)) a.forEach((v, i) => { if (i < n) r[i] = !!v; }); return r; };
+    const soc = { ...d.social, ...(s.social ?? {}), rel: { ...d.social.rel } };
+    if (s.social?.rel) {
+      for (const id of ALL_NPCS) {
+        if (s.social.rel[id]) soc.rel[id] = { ...d.social.rel[id], ...s.social.rel[id] };
+      }
+    }
     return {
       ...d, ...s,
       emeralds: fixArr(s.emeralds, 7), redRings: fixArr(s.redRings, 20), chao: fixArr(s.chao, 12), glyphs: fixArr(s.glyphs, 8), towers: fixArr(s.towers, 4),
       stats: { ...d.stats, ...(s.stats ?? {}) }, settings: { ...d.settings, ...(s.settings ?? {}) },
       trials: s.trials ?? {}, blitz: s.blitz ?? {},
-      missions: fixArr(s.missions, 20), ghosts: s.ghosts ?? {},
+      missions: fixArr(s.missions, MISSIONS.length), ghosts: s.ghosts ?? {},
+      social: {
+        ...soc,
+        inv: s.social?.inv && Object.keys(s.social.inv).length ? s.social.inv : { parts: 3, chilidog: 1, flower: 1 },
+        structures: (s.social?.structures ?? []).map((st: any) => ({ ...st, tier: st.tier ?? 1 })), structSeq: s.social?.structSeq ?? 1,
+        tornadoLevel: s.social?.tornadoLevel ?? 0, warState: s.social?.warState ?? "peace",
+        raidFlags: s.social?.raidFlags ?? [], questsDone: s.social?.questsDone ?? [],
+        reputation: s.social?.reputation ?? 20, lastDestroyed: s.social?.lastDestroyed ?? null, promises: s.social?.promises ?? [],
+        homeStashes: s.social?.homeStashes ?? {},
+        rewardTimes: s.social?.rewardTimes ?? {},
+        delivery: s.social?.delivery ?? null, deliveriesDone: s.social?.deliveriesDone ?? 0,
+        builderStock: s.social?.builderStock ?? {}, eggmanParts: s.social?.eggmanParts ?? 4,
+        eggmanCores: s.social?.eggmanCores ?? 0, eggmanDrives: s.social?.eggmanDrives ?? 0,
+        economyTicks: s.social?.economyTicks ?? 0, buildJobs: s.social?.buildJobs ?? [],
+        colossusReady: s.social?.colossusReady ?? !s.guardian, colossusBuilds: s.social?.colossusBuilds ?? 0,
+        units: (s.social?.units ?? []).map((u: any) => ({ ...u, kind: u.kind === "carrier" ? "eggtank" : u.kind })), unitSeq: s.social?.unitSeq ?? 1,
+        defenders: s.social?.defenders ?? [], raidAlert: s.social?.raidAlert ?? null,
+        orders: s.social?.orders ?? [], repairRobots: s.social?.repairRobots ?? [],
+        emeraldCaptured: s.social?.emeraldCaptured ?? [], scoutTarget: s.social?.scoutTarget ?? null,
+        carriedEmeralds: s.social?.carriedEmeralds ?? [], npcEmeralds: s.social?.npcEmeralds ?? {},
+        eggmanEmeralds: s.social?.eggmanEmeralds ?? [], eggmanCarrying: s.social?.eggmanCarrying ?? false,
+        eggmanHasMaster: s.social?.eggmanHasMaster ?? false, lowProfile: s.social?.lowProfile ?? true,
+        emeraldSightings: s.social?.emeraldSightings ?? [], turretKills: s.social?.turretKills ?? 0,
+        workshopGarrison: s.social?.workshopGarrison ?? 0, bankEmeralds: s.social?.bankEmeralds ?? [], inTransitEmerald: s.social?.inTransitEmerald ?? null, courierUnitId: s.social?.courierUnitId ?? null,
+        npcRings: { ...d.social.npcRings, ...(s.social?.npcRings ?? {}) },
+        baseProduction: s.social?.baseProduction ?? {}, factoryProduction: s.social?.factoryProduction ?? {},
+      },
     };
   } catch { return d; }
 }
