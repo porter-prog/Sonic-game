@@ -3634,28 +3634,13 @@ export class Game {
         if (owner) { this.openDialog(owner, `Welcome back. Need the bed, the stash, or just someone to talk to?`); return; }
       }
     }
-    // RESTORE v17 (Б8): the ORIGINAL plaza shrine is the bank — self-service by [E].
+    // RESTORE v17 (Г11 rework): the shrine is a proper MENU now. The old [E] toggle
+    // auto-deposited EVERYTHING you carried and could never hand back more than one
+    // gem (take one → next [E] deposited it again). No more silent auto-banking.
     if (Math.hypot(L.shrine[0] - this.p.x, L.shrine[2] - this.p.z) < 12) {
       const soc = this.save.social;
-      if (soc.carriedEmeralds.length) {
-        const n = soc.carriedEmeralds.length;
-        for (const em of soc.carriedEmeralds) if (this.shrineEms[em]) this.shrineEms[em].visible = true;
-        soc.bankEmeralds.push(...soc.carriedEmeralds);
-        soc.carriedEmeralds = [];
-        this.burst(L.shrine[0], L.shrine[1] + 4, L.shrine[2], 34, "#8fe8ff", 12);
-        audio.play("emerald");
-        this.toast(`🏛️ ${n} emerald(s) placed on the plaza shrine${soc.structures.some((s) => s.kind === "workshop" && s.owner === "tails") ? " — shielded by Tails' workshop." : " — WARNING: no workshop shield!"}`, "#8fe8ff", true);
-        this.persist();
-        return;
-      }
-      if (soc.bankEmeralds.length) {
-        const em = soc.bankEmeralds.pop()!;
-        soc.carriedEmeralds.push(em);
-        if (this.shrineEms[em]) this.shrineEms[em].visible = this.save.emeralds[em];
-        this.burst(L.shrine[0], L.shrine[1] + 4, L.shrine[2], 20, EM_COLORS[em % 7], 9);
-        audio.play("emerald");
-        this.toast(`💠 Took the ${L.emeralds.find((s) => s.id === em)?.name ?? "emerald"} off the shrine (+4%/s boost regen).`, "#ffd23a");
-        this.persist();
+      if (soc.carriedEmeralds.length || soc.bankEmeralds.length) {
+        this.openShrineDialog();
         return;
       }
     }
@@ -4009,6 +3994,33 @@ export class Game {
     this.openDialog(ownerEnt, line, undefined, this.buildingActs(st));
   }
 
+  // The plaza shrine is a virtual "building": buildingRef -1 (Г11 rework).
+  openShrineDialog() {
+    const host = this.ents.find((e) => e.npcId === "tails") ?? this.ents.find((e) => e.kind === "npc");
+    if (!host) return;
+    this.buildingRef = -1;
+    const shielded = this.save.social.structures.some((s) => s.kind === "workshop" && s.owner === "tails" && s.built);
+    this.openDialog(host, `🏛️ The plaza emerald shrine — ${shielded ? "shielded by Tails' workshop." : "UNSHIELDED: Eggman's machines can rob it!"}`, undefined, this.shrineActs());
+  }
+
+  private shrineActs(): Act[] {
+    const soc = this.save.social;
+    const out: Act[] = [];
+    const held = soc.carriedEmeralds.length, banked = soc.bankEmeralds.length;
+    if (held) {
+      const first = soc.carriedEmeralds[0];
+      out.push([`📥 Set ONE emerald on the shrine (${L.emeralds.find((x) => x.id === first)?.name ?? `#${first + 1}`})`,
+        "One gem settles into its socket with a hum.", "SHRINE:dep1"]);
+      if (held > 1) out.push([`📥 Set ALL ${held} carried emeralds on the shrine`, "The whole ring of sockets lights up.", "SHRINE:depall"]);
+    }
+    if (banked) {
+      out.push([`📤 Take ONE emerald off the shrine (${banked} banked)`, "The gem lifts free — +4%/s boost regen while carried.", "SHRINE:take1"]);
+      if (banked > 1) out.push([`📤 Take ALL ${banked} banked emeralds`, "The sockets go dark as you gather them up.", "SHRINE:takeall"]);
+    }
+    out.push(["Leave the shrine", "The gems hum quietly behind you.", "a+0 !"]);
+    return out;
+  }
+
   private buildingActs(st: { s: Structure }): Act[] {
     const soc = this.save.social;
     const s = st.s;
@@ -4051,8 +4063,8 @@ export class Game {
 
   // Walk the freshly-built root down the remembered label path so lists never go stale.
   private rebuildLevel(id: NPCId) {
-    const bst = this.buildingMenu && this.buildingRef !== null ? this.structs.find((x) => x.s.id === this.buildingRef) : undefined;
-    let lvl = bst ? this.buildingActs(bst) : this.rootLevel(id);
+    const bst = this.buildingMenu && this.buildingRef !== null && this.buildingRef !== -1 ? this.structs.find((x) => x.s.id === this.buildingRef) : undefined;
+    let lvl = this.buildingMenu && this.buildingRef === -1 ? this.shrineActs() : bst ? this.buildingActs(bst) : this.rootLevel(id);
     const stack: { level: Act[]; page: number }[] = [];
     for (const label of this.dlgPath) {
       const hit = lvl.find((a) => a[0] === label && a[3]?.length);
@@ -4191,7 +4203,7 @@ export class Game {
     // Gags & pranks (launches, punches into orbit, vandalism).
     if (t(/(?:^|\s)(?:P|L|PRANK:\S*)(?=\s|$)/)) return { kind: "gag", tag: "Gag", color: "#fff27a" };
     // Big mechanical super actions: construction, empire ops, emerald ops, faction moves.
-    if (t(/(?:^|\s)(?:BUILD[A-Z]*:?\S*|DESTROY:?\S*|ROB|TRUCE|REVERT|STEALMETAL|UNMETAL|TORNADO\S*|FLY\S*|BOMB|GIVEGEM:\S*|PROMISE:?\S*|FULFIL\S*|BANKEM|TAKEEM|EVACUATE|FESTIVAL|FIREWALL|FORESEE|FORTIFY|FREEZEUNITS|HACKUNIT|HEISTPARTS|INTERCEPT|INVESTIGATE|JAMMINES|PLEAD|RALLY|RECALL|SABOTAGE|SALVAGE|SCORCH|SHELTER|TOWTANK|WARPUNIT|DRONES|CHAOREPAIR|CANCELDELIVERY|BOUNTY|EGG[A-Z]+\S*|ORDER:\S*|PATROL:\S*|PACT:\S*|CONTRACT:\S*|EGGJOB:\S*|CONTEST:\S*|DELIVER:\S*|CALLNPC:\S*|CHARGEM:\S*|SPY:\S*|PERSUADE:\S*|G|T|W|M|D|S|H|E|X|R|C)(?=\s|$)/))
+    if (t(/(?:^|\s)(?:BUILD[A-Z]*:?\S*|DESTROY:?\S*|ROB|TRUCE|REVERT|STEALMETAL|UNMETAL|TORNADO\S*|FLY\S*|BOMB|GIVEGEM:\S*|PROMISE:?\S*|FULFIL\S*|BANKEM|TAKEEM|EVACUATE|FESTIVAL|FIREWALL|FORESEE|FORTIFY|FREEZEUNITS|HACKUNIT|HEISTPARTS|INTERCEPT|INVESTIGATE|JAMMINES|PLEAD|RALLY|RECALL|SABOTAGE|SALVAGE|SCORCH|SHELTER|TOWTANK|WARPUNIT|DRONES|CHAOREPAIR|CANCELDELIVERY|BOUNTY|EGG[A-Z]+\S*|ORDER:\S*|PATROL:\S*|PACT:\S*|CONTRACT:\S*|EGGJOB:\S*|CONTEST:\S*|DELIVER:\S*|CALLNPC:\S*|CHARGEM:\S*|SHRINE:\S*|SPY:\S*|PERSUADE:\S*|G|T|W|M|D|S|H|E|X|R|C)(?=\s|$)/))
       return { kind: "super", tag: "Super action", color: "#ff9a3a" };
     if (eff.includes("@")) return { kind: "story", tag: "Story", color: "#ff9ad0" };
     // Paying / handing something over (items, rings, debt, emeralds).
@@ -4593,6 +4605,30 @@ export class Game {
         if (!t) { this.toast("No hostile structures left standing.", "#ccc"); continue; }
         this.damageStructure(t, 9999, true);
         this.score += 2000;
+        continue;
+      }
+      if (tk.startsWith("SHRINE:")) {
+        // RESTORE v17 (Г11 rework): explicit deposit/withdraw, one or all.
+        const mode = tk.slice(7);
+        const dep = (em: number) => {
+          if (this.shrineEms[em]) this.shrineEms[em].visible = true;
+          if (!soc.bankEmeralds.includes(em)) soc.bankEmeralds.push(em);
+          this.burst(L.shrine[0], L.shrine[1] + 4, L.shrine[2], 20, EM_COLORS[em % 7], 9);
+        };
+        const wd = (em: number) => {
+          if (this.shrineEms[em]) this.shrineEms[em].visible = this.save.emeralds[em];
+          if (!soc.carriedEmeralds.includes(em)) soc.carriedEmeralds.push(em);
+          soc.emeraldSightings = soc.emeraldSightings.filter((x) => x.emerald !== em);
+          this.burst(L.shrine[0], L.shrine[1] + 4, L.shrine[2], 14, EM_COLORS[em % 7], 8);
+        };
+        if (mode === "dep1" && soc.carriedEmeralds.length) dep(soc.carriedEmeralds.shift()!);
+        else if (mode === "depall") { for (const em of soc.carriedEmeralds.splice(0)) dep(em); }
+        else if (mode === "take1" && soc.bankEmeralds.length) wd(soc.bankEmeralds.pop()!);
+        else if (mode === "takeall") { for (const em of soc.bankEmeralds.splice(0)) wd(em); }
+        audio.play("emerald");
+        const shielded = soc.structures.some((s) => s.kind === "workshop" && s.owner === "tails" && s.built);
+        this.toast(`🏛️ Shrine: ${soc.bankEmeralds.length} banked${shielded ? " (shielded)" : " (UNSHIELDED!)"} · ${soc.carriedEmeralds.length} carried`, "#8fe8ff");
+        this.persist();
         continue;
       }
       if (tk.startsWith("CHARGEM:")) {
@@ -6777,7 +6813,12 @@ export class Game {
   // ================= PROMPTS & HUD =================
   private updatePrompts() {
     let prompt = "";
-    if (this.dialog && ((this.dialog.npc.pos.distanceTo(this.p) > 14 && this.homeVisit === null) || this.dialog.npc.dueling)) this.dialog = null;
+    // The shrine menu (buildingRef -1) is anchored to the SHRINE, not its host NPC —
+    // walking away from the shrine closes it, the host's position is irrelevant.
+    if (this.buildingMenu && this.buildingRef === -1) {
+      if (this.dialog && Math.hypot(L.shrine[0] - this.p.x, L.shrine[2] - this.p.z) > 16) this.dialog = null;
+    }
+    else if (this.dialog && ((this.dialog.npc.pos.distanceTo(this.p) > 14 && this.homeVisit === null) || this.dialog.npc.dueling)) this.dialog = null;
     if (!this.dialog) {
       const plane = this.structs.find((st) => st.s.kind === "tornado" &&
         Math.hypot(st.s.x - this.p.x, st.s.z - this.p.z) < 9 && Math.abs(st.s.y - this.p.y) < 7);
@@ -6812,8 +6853,7 @@ export class Game {
       if (!prompt && Math.hypot(L.shrine[0] - this.p.x, L.shrine[2] - this.p.z) < 12) {
         const held = this.save.social.carriedEmeralds.length, banked = this.save.social.bankEmeralds?.length ?? 0;
         const shielded = this.save.social.structures.some((s) => s.kind === "workshop" && s.owner === "tails");
-        if (held) prompt = `🏛️ [E] Set ${held} emerald(s) on the shrine (${banked} banked${shielded ? ", shielded" : ", UNSHIELDED"})`;
-        else if (banked) prompt = `🏛️ [E] Take an emerald off the shrine (${banked} banked${shielded ? " · shielded by the workshop" : " · UNSHIELDED"})`;
+        if (held || banked) prompt = `🏛️ [E] Emerald shrine — deposit / withdraw (${banked} banked${shielded ? ", shielded" : ", UNSHIELDED"} · ${held} carried)`;
       }
         if (e.kind === "npc" && !e.dueling) {
           const id = e.npcId!;

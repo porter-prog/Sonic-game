@@ -1,0 +1,43 @@
+# Спецификация владельца (финальный промпт пачке моделей v15/v16)
+
+> Сохранено дословно как эталон для сверки. Единственное отменённое владельцем
+> место — «(remove eggman's house)»: решением сессии 8 вилла ОСТАЁТСЯ как контент
+> (+ идея скам-квеста в RESTORE.md). Банк изумрудов — ОРИГИНАЛЬНЫЙ алтарь плазы
+> (вердикт Б8), а не pedestal.
+
+```
+ok fix few things, first warping to characters kills you if tails builded workshop, second emeralds shood be banked not in workshop but in pedestal near it, workshop just gives protection to pedestal.
+
+after fixing this, things continue working on this prompt, and check that all of it implemented, working and fixed:
+
+"ok few things, eggman likes to defend his buildings first before atacking, with turrets robots etc, base more important, so he will always defend it first, second he defend his factorys because they build him robots, he can also defend mines, if he lack resources, or he has last mine left, he can rotate his troops, and change priorites, send troops to defend attacked base of building, or make grops of robots to patrool some place, or order to attack. He can't build on water, or underwater.
+
+Tails\eggman can repair buildings, by themself or in case of eggman he can build repair robots on tier 2 of his base that can repair buildings or robots. Eggman can also make small badinks to defend his buildings.
+
+Also important part, emeralds shoud be in random places, eggman can send robots to locate and capture emerald, some can be guarded by characters or by some puzzle, so it will be harder for eggman to get it.
+
+Another important part all characters can roam free, and beat robots if they see them, or collect emeralds, if character\player dies he loses rings\emeralds, and gets respawned on theyr home place. Chracters also can rally if eggman send attacks to help other characters.
+
+Tornado spawns only on workshop runway, or on place where is shooud be if not upgraded, tails can build tornado himself after runway upgrade. At the final upgrade workshop have defence turret, (also make workshop walckable inside and add some furniture)
+
+characters like tails, big, knuckles, like to stay home and mostly won't leave unless somebody atacked neerby, rooge likes to roam around her and knukles' home, but if master emerald stolen, she can go for tresure hunt, trying to find emeralds or master emerald, knuckles if master emerald stollen will try to find master emerald.
+
+other characters like to roam, but for the night will get back home and stay there untill late morning.
+They also can visit other characters for talks or trade.
+
+if characters gets emerald, they can eather keep it for themself(most do that) or bring it to emerald plaza, or trade it with other character when they feel it, they also can get beaten by player or eggman and lose it.
+
+If eggman have emeralds he gets boost for building and making robots for each emerald, eggman likes to stay neer his base, for the night, and sleep in the base (remove eggman's house)
+eggman himself can also roam for emerald, but he lazy and likes to send robots to roam when he have enough of them, or roam when he was fully beaten and in desparate situation, to quiqkly speed up his regrow. or when he super confident he can summon small army and roam for emeralds.
+Eggman and his robots don't know where emeralds are, he or his robots need to observe\engage character with emerald to record it, than he will decise if it cost the risk to attack them right now or later.
+
+sonic can keep emeralds with himself giving him faster boost regen for each one, or he can leave it for tails in plaza, to keep it more safe (eggman need to fully destroy tails workshop to get emeralds from plaza) eggman knows that at plaza can be emeralds, but won't risk atack it until he powrfull
+
+eggman base can buld robots but VERY slow lvl 1 can bulild only small badnicks, lvl 2 more biger robots, and so on, each lvl of base give small small speed up for building robots in base, but it still too slow in comparasion to emeralds or factorys
+
+eggman the only one character that can be atacked derectly without dialog if player wants to.
+
+Eggman will keep his emeralds at the base to speed up robot making at base and all factorys, or with himself if he need 20% boost speed for flying or when he delivers them after roam, same with robots, they will need to delever emeralds after robing, simular as sonic holding master emerald it shoud be wisible if eggman or robots carry emerald\master emerald.
+master emerald can be also stolen by eggman to give him super boost in making robots +500% or for powering up cannon on eggcarrier, but its VERY risky for eggman as he will atract attention of knuckels and rouge to himself, and maybe even sonic too.
+if eggman not powerfull enough he will try to keep low profile and don't attack characters, and don't build close enouge for characters homes,
+```
