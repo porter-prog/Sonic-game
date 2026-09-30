@@ -37,6 +37,7 @@ export default function App() {
   const [game, setGame] = useState<Game | null>(null);
   const [screen, setScreen] = useState<Screen>("loading");
   const [tab, setTab] = useState<Tab>("main");
+  const [saveModal, setSaveModal] = useState<{ mode: "export" | "import"; text: string } | null>(null);
   const [, force] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const screenRef = useRef<Screen>("loading");
@@ -96,6 +97,37 @@ export default function App() {
 
       {game && screen === "playing" && <HUD game={game} />}
 
+      {saveModal && (
+        <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/60" onClick={() => setSaveModal(null)}>
+          <div className="w-[min(680px,92vw)] rounded-2xl border-2 border-yellow-300 bg-blue-950 p-4" onClick={(e) => e.stopPropagation()}>
+            <div className="mb-2 text-lg font-black text-yellow-300">
+              {saveModal.mode === "export" ? "💾 Export Save — copy the text below" : "📂 Import Save — paste save text"}
+            </div>
+            <textarea id="save-modal-ta"
+              className="h-48 w-full rounded-lg bg-black/50 p-2 font-mono text-[11px] text-emerald-200"
+              readOnly={saveModal.mode === "export"}
+              value={saveModal.text}
+              onChange={(e) => setSaveModal({ ...saveModal, text: e.target.value })}
+              onFocus={(e) => { if (saveModal.mode === "export") e.currentTarget.select(); }}
+            />
+            <div className="mt-3 flex gap-2">
+              {saveModal.mode === "export" ? (
+                <button className="flex-1 rounded-xl bg-emerald-500/30 py-2 font-bold hover:bg-emerald-500/40" onClick={() => {
+                  const ta = document.getElementById("save-modal-ta") as HTMLTextAreaElement | null;
+                  ta?.focus(); ta?.select();
+                  try { navigator.clipboard?.writeText(saveModal.text); } catch { document.execCommand?.("copy"); }
+                }}>📋 Copy to clipboard</button>
+              ) : (
+                <button className="flex-1 rounded-xl bg-sky-500/30 py-2 font-bold hover:bg-sky-500/40" onClick={() => {
+                  if (importSaveText(saveModal.text.trim())) window.location.reload();
+                  else alert("Not a valid Sonic save (JSON with emeralds/social).");
+                }}>✅ Load this save</button>
+              )}
+              <button className="rounded-xl bg-white/10 px-6 py-2 font-bold hover:bg-white/20" onClick={() => setSaveModal(null)}>Close</button>
+            </div>
+          </div>
+        </div>
+      )}
       {game && screen === "title" && (
         <div className="absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-b from-blue-900/40 via-transparent to-blue-900/70 text-white">
           <div className="text-center drop-shadow-[0_6px_0_rgba(0,0,0,0.5)]">
@@ -144,24 +176,10 @@ export default function App() {
                 {/* RESTORE v17: перенос сейва файлом (между превью/file:// и для баг-репортов) */}
                 <div className="grid grid-cols-2 gap-2">
                   <button onClick={() => {
-                    const txt = (game as unknown as { exportSaveNow?: () => string }).exportSaveNow?.() ?? exportSaveText();
-                    if (!txt) { alert("Nothing to export yet — play a bit first."); return; }
-                    const blob = new Blob([txt], { type: "application/json" });
-                    const a = document.createElement("a");
-                    a.href = URL.createObjectURL(blob);
-                    a.download = "sonic-save.json";
-                    a.click();
-                    URL.revokeObjectURL(a.href);
+                    const txt = (game as unknown as { exportSaveNow?: () => string }).exportSaveNow?.() ?? exportSaveText() ?? "";
+                    setSaveModal({ mode: "export", text: txt });
                   }} className="rounded-xl bg-emerald-500/20 py-2 font-bold hover:bg-emerald-500/30">💾 Export Save</button>
-                  <button onClick={() => document.getElementById("save-import-input")?.click()} className="rounded-xl bg-sky-500/20 py-2 font-bold hover:bg-sky-500/30">📂 Import Save</button>
-                  <input id="save-import-input" type="file" accept=".json,application/json" className="hidden" onChange={(ev) => {
-                    const f = ev.target.files?.[0];
-                    if (!f) return;
-                    f.text().then((txt) => {
-                      if (importSaveText(txt)) window.location.reload();
-                      else alert("Not a valid Sonic save file.");
-                    });
-                  }} />
+                  <button onClick={() => setSaveModal({ mode: "import", text: "" })} className="rounded-xl bg-sky-500/20 py-2 font-bold hover:bg-sky-500/30">📂 Import Save</button>
                 </div>
               </div>
             )}

@@ -355,7 +355,7 @@ export function buildLayout() {
   }
   // Field springs launching arcs of rings (fixed)
   for (const [x, z, dx, dz] of [[150, 150, 1, 1], [-160, 140, -1, 1], [-170, -170, -1, -1], [180, -200, 1, -1], [420, 200, 0, 1], [-420, -120, 0, -1]] as [number, number, number, number][]) {
-    spring(G(x, z), [dx * 0.45, 1, dz * 0.45], 50);
+    spring(G(x, z), [dx * 0.52, 1, dz * 0.52], 78); // обзор: ЭТИ пружины дуг были слабыми (50) — теперь дуга пролетается целиком
     const p0 = G(x, z, 2);
     ringArc(p0, G(x + dx * 60, z + dz * 60, 1.5), 30, 9);
   }
