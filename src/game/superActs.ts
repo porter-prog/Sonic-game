@@ -240,9 +240,6 @@ export function superTree(id: string, aff: number, ctx: SuperCtx): Act[] {
         ["metal", "A charging bay he can call home."], ["blaze", "A warm hearth on this cold island."], ["silver", "A real home in this timeline."],
       ]) kids.push([`🏠 Build ${who}'s house (4⚙️ 40💍)`, flavour, `BUILD:house:${who}`, undefined, rq(4, 40, noSt("house", who))]);
       kids.push(["🔧 Build Tails' Workshop / Hangar (6⚙️ 60💍)", "Now I can build real things. Watch this!", "BUILD:workshop:tails i+parts:2", undefined, rq(6, 60, "nost:workshop:tails")]);
-      kids.push(["🏛️ Raise the Emerald Pedestal beside the hangar (5⚙️ 55💍)",
-        "A gilded bowl for your emeralds — and my workshop keeps the shield up over it.",
-        "BUILD:vault:tails", undefined, rq(5, 55, "nost:vault:any", "struct:workshop")]);
       kids.push(["🟨 Install a Mega Spring (2⚙️ 25💍)", "Installed! It'll fling you sky-high!", "BUILD:spring:zone", undefined, rq(2, 25, "nost:spring:zone4")]);
       kids.push(["➡️ Lay down a Booster Pad (2⚙️ 25💍)", "Free speed, forever!", "BUILD:booster:zone", undefined, rq(2, 25, "nost:booster:zone4")]);
       kids.push(["🌸 Plant a Chao Garden (2⚙️ 30💍)", "The rescued Chao finally have a real home!", "BUILD:garden:cream", undefined, rq(2, 30, "nost:garden:any")]);

@@ -697,27 +697,6 @@ export function buildStructureModel(kind: string, tier = 1, ownerColor = "#4a6ac
     add(new THREE.BoxGeometry(15, 1.2, 3), red, 0, 1.0, 12, "conveyor");
     if (tier >= 2) { add(new THREE.BoxGeometry(14, 8, 12), dark, 17, 4, 0); add(new THREE.BoxGeometry(12, 4, 0.3), glass, 17, 5, 6.1); }
     if (tier >= 3) { add(new THREE.CylinderGeometry(3, 4, 8, 10), red, -14, 4, 0); add(new THREE.TorusGeometry(3.5, 0.5, 6, 14), yellow, -14, 8.2, 0).rotation.x = Math.PI / 2; }
-  } else if (kind === "vault") {
-    // The Emerald Pedestal: the plaza bank. Stone steps, four gilded posts and a
-    // humming shield ring. Its protection comes from the workshop beside it.
-    add(new THREE.CylinderGeometry(6.4, 7.2, 1.1, 14), concrete, 0, 0.55, 0);
-    add(new THREE.CylinderGeometry(4.4, 5.2, 1.4, 14), mat("#ded5bf"), 0, 1.85, 0);
-    add(new THREE.CylinderGeometry(2.7, 3.4, 3.6, 12), mat("#f2ead6"), 0, 4.3, 0);
-    const bowl = add(new THREE.CylinderGeometry(3.5, 2.5, 0.8, 14), mat(ownerColor), 0, 6.4, 0);
-    bowl.name = "vaultBowl";
-    for (let i = 0; i < 4; i++) {
-      const a = i * Math.PI / 2 + Math.PI / 4;
-      const col = add(new THREE.CylinderGeometry(0.38, 0.5, 6.2, 7), concrete, Math.cos(a) * 5, 3.6, Math.sin(a) * 5);
-      col.name = `vaultPost${i}`;
-      add(new THREE.IcosahedronGeometry(0.6, 0), mat("#ffd23a", { emissive: "#a8801a", ei: 0.5 }), Math.cos(a) * 5, 6.9, Math.sin(a) * 5);
-    }
-    const ring = add(new THREE.TorusGeometry(4.6, 0.15, 6, 30), mat("#8fe8ff", { emissive: "#3fd8ff", ei: 0.9 }), 0, 7.2, 0);
-    ring.rotation.x = Math.PI / 2;
-    ring.name = "vaultRing";
-    const gems = new THREE.Group();
-    gems.name = "vaultGems";
-    gems.position.y = 7.4;
-    g.add(gems);
   } else if (kind === "garden") {
     add(new THREE.CylinderGeometry(9, 9, 0.5, 16), mat("#4da7cf"), 0, 0.25, 0);
     add(new THREE.CylinderGeometry(5.2, 5.2, 0.3, 16), mat("#54c5ec", { emissive: "#236b8b", ei: 0.2 }), 0, 0.55, 0);

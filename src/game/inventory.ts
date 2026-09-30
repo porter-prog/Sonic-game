@@ -37,7 +37,7 @@ export type Inv = Partial<Record<ItemId, number>>;
 // ---------------- STRUCTURES ----------------
 export type StructureKind =
   | "house" | "workshop" | "base" | "turret" | "spring" | "booster"
-  | "tornado" | "garden" | "statue" | "generator" | "mine" | "factory" | "vault";
+  | "tornado" | "garden" | "statue" | "generator" | "mine" | "factory";
 
 export interface StructureDef {
   kind: StructureKind; name: string; icon: string;
@@ -57,7 +57,6 @@ export const STRUCTURES: Record<StructureKind, StructureDef> = {
   garden:    { kind: "garden",    name: "Chao Garden",     icon: "🌸", hp: 100, w: 18, h: 4,  d: 18, color: "#7ec8ff", roof: "#7ec8ff", cost: 30,  parts: 2, mechanic: "heal" },
   statue:    { kind: "statue",    name: "Statue of Sonic", icon: "🗿", hp: 150, w: 6,  h: 14, d: 6,  color: "#dcd6c4", roof: "#ffd23a", cost: 45,  parts: 3, mechanic: "fame" },
   generator: { kind: "generator", name: "Chaos Generator", icon: "⚡", hp: 220, w: 10, h: 12, d: 10, color: "#3a4a6a", roof: "#3fe0ff", cost: 70,  parts: 7, mechanic: "power" },
-  vault:     { kind: "vault",     name: "Emerald Pedestal", icon: "🏛️", hp: 260, w: 14, h: 8, d: 14, color: "#efe7d2", roof: "#ffd23a", cost: 55, parts: 5, mechanic: "bank" },
   mine:      { kind: "mine",      name: "Egg Mine",        icon: "⛏️", hp: 150, w: 13, h: 7,  d: 13, color: "#6b5a46", roof: "#d88a20", cost: 55,  parts: 5, hostile: true, mechanic: "parts" },
   factory:   { kind: "factory",   name: "Robot Factory",   icon: "🏗️", hp: 260, w: 19, h: 13, d: 17, color: "#7a7f8c", roof: "#ff6a20", cost: 90,  parts: 9, hostile: true, mechanic: "spawns" },
 };

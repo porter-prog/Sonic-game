@@ -373,7 +373,7 @@ export class Game {
       this.structs.push({ s, obj: g, colliders });
       return;
     }
-    const colliders = s.kind === "spring" || s.kind === "booster" || s.kind === "garden" || s.kind === "vault" ? [] :
+    const colliders = s.kind === "spring" || s.kind === "booster" || s.kind === "garden" ? [] :
       [grid.addBox(s.x - def.w / 2, s.y - 1, s.z - def.d / 2, s.x + def.w / 2, s.y + def.h, s.z + def.d / 2)];
     this.structs.push({ s, obj: g, colliders });
   }
@@ -414,16 +414,9 @@ export class Game {
     return true;
   }
   damageStructure(st: { s: Structure; obj: THREE.Group; colliders: Box[] }, dmg: number, bySonic: boolean) {
-    // The pedestal is shielded by the workshop standing beside it: Eggman must
-    // level Tails' hangar before the banked emeralds can be touched at all.
-    if (st.s.kind === "vault" && this.save.social.structures.some((s) => s.kind === "workshop" && s.owner === "tails" && s.built)) {
-      if (this.frame % 90 === 0) {
-        if (bySonic) this.toast("🛡️ The pedestal is shielded by Tails' workshop. It can't be cracked while the hangar stands.", "#8fe8ff");
-        else this.notice("🛡️ Eggman's attack bounced off the pedestal's workshop shield!", "#8fe8ff");
-      }
-      this.burst(st.s.x, st.s.y + 7, st.s.z, 8, "#8fe8ff", 6, 0);
-      return;
-    }
+    // RESTORE v17 (Б8): the vault/pedestal structure no longer exists — banked
+    // emeralds sit on the plaza shrine, which cannot be "attacked"; Eggman must
+    // level Tails' workshop (the shield) before his units dare snatch them.
     st.s.hp -= dmg;
     this.burst(st.s.x, st.s.y + 3, st.s.z, 22, "#ff9040", 14);
     audio.play("hit");
@@ -441,23 +434,6 @@ export class Game {
     this.save.social.structures = this.save.social.structures.filter((x) => x.id !== st.s.id);
     const def = STRUCTURES[st.s.kind as keyof typeof STRUCTURES];
     this.save.social.lastDestroyed = { kind: st.s.kind, owner: st.s.owner, x: st.s.x, y: st.s.y, z: st.s.z };
-    // The plaza pedestal: banked emeralds scatter as loose gems anyone can grab.
-    if (st.s.kind === "vault" && (this.save.social.bankEmeralds?.length ?? 0) > 0) {
-      const vault = this.save.social.bankEmeralds.splice(0);
-      for (const [i, emId] of vault.entries()) {
-        const ent = this.ents.find((e) => e.kind === "emerald" && e.id === emId);
-        if (!ent) continue;
-        const a = i / Math.max(1, vault.length) * Math.PI * 2;
-        ent.alive = true; ent.obj.visible = true;
-        ent.pos.set(st.s.x + Math.cos(a) * 7, st.s.y + 2.2, st.s.z + Math.sin(a) * 7);
-        ent.obj.position.copy(ent.pos);
-        this.burst(ent.pos.x, ent.pos.y, ent.pos.z, 20, EM_COLORS[emId], 10);
-      }
-      this.notice(`🏛️ The Emerald Pedestal shattered — ${vault.length} banked emerald(s) scattered across the plaza!`, "#ffd23a");
-      addWorldEvent(this.save.social, "The Emerald Pedestal was destroyed and its vault spilled.");
-      audio.play("emerald");
-      this.persist();
-    }
     // Smashing the base Eggman keeps the Master Emerald in frees the gem.
     if (st.s.kind === "base" && st.s.owner === "eggman" && this.save.social.masterEmerald === "eggman") {
       const soc2 = this.save.social;
@@ -487,11 +463,11 @@ export class Game {
       addWorldEvent(this.save.social, "An Egg base fell and released its Chaos Emerald vault.");
     }
     if (st.s.kind === "tornado") { this.save.social.tornadoLevel = 0; if (this.flight?.st === st) this.exitTornado(); }
-    // The workshop is the pedestal's SHIELD, not its container: losing the hangar
+    // The workshop is the shrine's SHIELD, not its container: losing the hangar
     // exposes the banked emeralds but does not hand them to anyone.
     if (st.s.kind === "workshop" && st.s.owner === "tails" && (this.save.social.bankEmeralds?.length ?? 0) > 0) {
-      this.notice(`🛡️ Tails' workshop fell — the Emerald Pedestal's shield is DOWN (${this.save.social.bankEmeralds.length} emerald(s) exposed)!`, "#ff8080");
-      addWorldEvent(this.save.social, "Tails' workshop was destroyed, exposing the Emerald Pedestal.");
+      this.notice(`🛡️ Tails' workshop fell — the plaza shrine's shield is DOWN (${this.save.social.bankEmeralds.length} emerald(s) exposed)!`, "#ff8080");
+      addWorldEvent(this.save.social, "Tails' workshop was destroyed, exposing the plaza shrine.");
       audio.play("boss");
       this.persist();
     }
@@ -653,9 +629,7 @@ export class Game {
       const workshop = owned("workshop", "tails")[0];
       if (damaged) this.queueRepairJob("tails", damaged as Structure);
       else if (!workshop && spendStock("tails", 4)) this.queueBuildJob("tails", "workshop");
-      // Second job: the Emerald Pedestal beside the hangar (the plaza bank).
-      else if (workshop && !soc.structures.some((s) => s.kind === "vault") && spendStock("tails", 5))
-        this.queueBuildJob("tails", "vault", null, { x: workshop.x + 20, z: workshop.z + 4 });
+      // RESTORE v17 (Б8): no separate pedestal build — the plaza shrine is the bank.
       else if (workshop && (workshop.tier ?? 1) === 1 && spendStock("tails", 4)) this.queueBuildJob("tails", "workshop", workshop.id);
       else if (workshop && !owned("house", "tails").length && spendStock("tails", 5)) this.queueBuildJob("tails", "house");
       else if (workshop && (workshop.tier ?? 1) === 2 && spendStock("tails", 6)) this.queueBuildJob("tails", "workshop", workshop.id);
@@ -743,15 +717,14 @@ export class Game {
     const emeraldPower = soc.eggmanEmeralds.length * 4 + (soc.eggmanHasMaster ? 15 : 0);
     const power = basePower + armyPower + emeraldPower;
 
-    // Eggman always suspects the plaza pedestal, but the workshop shields it:
+    // Eggman always suspects the plaza shrine, but the workshop shields it:
     // he will not commit until the hangar is rubble AND he is strong enough.
     if ((soc.bankEmeralds?.length ?? 0) > 0) {
-      const vault = soc.structures.find((s) => s.kind === "vault");
       const ws = soc.structures.find((s) => s.kind === "workshop" && s.owner === "tails");
-      if (vault && !ws && power >= 14) {
-        for (const em of soc.bankEmeralds) if (!soc.emeraldSightings.some((x) => x.emerald === em)) soc.emeraldSightings.push({ emerald: em, x: vault.x, z: vault.z });
+      if (!ws && power >= 14) {
+        for (const em of soc.bankEmeralds) if (!soc.emeraldSightings.some((x) => x.emerald === em)) soc.emeraldSightings.push({ emerald: em, x: L.shrine[0], z: L.shrine[2] });
       } else if (ws && this.frame % 900 === 0) {
-        this.notice("🥚 Eggman eyes the plaza pedestal but won't risk it — Tails' workshop still shields it.", "#c9a06a");
+        this.notice("🥚 Eggman eyes the plaza shrine but won't risk it — Tails' workshop still shields it.", "#c9a06a");
       }
     }
 
@@ -797,16 +770,27 @@ export class Game {
       return;
     }
     if (inVault) {
+      // RESTORE v17 (Б8): banked emeralds sit on the plaza shrine. While Tails'
+      // workshop stands it shields the shrine — Eggman assaults the hangar first;
+      // once it is rubble he sends a unit to snatch a gem straight off the shrine.
       const ws = soc.structures.find((s) => s.kind === "workshop" && s.owner === "tails");
-      if (!ws || !soc.structures.some((s) => s.kind === "factory" && s.owner === "eggman")) return;
-      const kind = power >= 36 ? "eggcarrier" : power >= 24 ? "eggtank" : "robot";
-      if (kind === "eggcarrier" && soc.units.some((u) => u.kind === "eggcarrier")) return;
-      const def = UNITS[kind];
-      if (soc.eggmanParts < def.parts) return;
-      this.spawnUnit(kind, "eggman", "tails");
-      const assault = soc.units[soc.units.length - 1];
-      if (assault) assault.targetStruct = ws.id;
-      this.notice(`🥚 Eggman judged the Tails vault worth the risk (power ${power.toFixed(0)}).`, "#ff5a45");
+      if (ws) {
+        if (!soc.structures.some((s) => s.kind === "factory" && s.owner === "eggman")) return;
+        const kind = power >= 36 ? "eggcarrier" : power >= 24 ? "eggtank" : "robot";
+        if (kind === "eggcarrier" && soc.units.some((u) => u.kind === "eggcarrier")) return;
+        const def = UNITS[kind];
+        if (soc.eggmanParts < def.parts) return;
+        this.spawnUnit(kind, "eggman", "tails");
+        const assault = soc.units[soc.units.length - 1];
+        if (assault) assault.targetStruct = ws.id;
+        this.notice(`🥚 Eggman judged the shrine worth the risk — first he must level Tails' workshop (power ${power.toFixed(0)}).`, "#ff5a45");
+      } else {
+        const free = soc.units.find((u) => !soc.orders.some((o) => o.unitId === u.id) && !u.target);
+        if (free) {
+          soc.orders.push({ id: soc.unitSeq++, kind: "hunt", unitId: free.id, x: L.shrine[0], z: L.shrine[2], target: free.target });
+          this.notice("🥚 The shrine is UNSHIELDED — an Egg unit is moving in to snatch a banked emerald!", "#ff4040");
+        }
+      }
     } else if (owner || sonicHas) {
       const target = owner ?? "sonic";
       // RESTORE v17 (Б3): attacks are squads again — commit 2-3 free units (power-based)
@@ -1070,13 +1054,10 @@ export class Game {
         for (const em of this.ents.filter((e) => e.kind === "emerald" && e.alive)) {
           if (Math.hypot(u.x - em.pos.x, u.z - em.pos.z) < 55) note(em.id, em.pos.x, em.pos.z);
         }
-        // The plaza vault: Eggman suspects it, but only dares plan when powerful.
+        // The plaza shrine bank: Eggman suspects it, but only dares plan when powerful.
         const industry = soc.structures.filter((s) => s.owner === "eggman").length * 3 + soc.units.length;
-        if (industry >= 9) {
-          const ws = this.structs.find((st) => st.s.kind === "workshop" && st.s.owner === "tails");
-          if (ws && Math.hypot(u.x - ws.s.x, u.z - ws.s.z) < 75) {
-            for (const em of soc.bankEmeralds ?? []) note(em, ws.s.x, ws.s.z);
-          }
+        if (industry >= 9 && Math.hypot(u.x - L.shrine[0], u.z - L.shrine[2]) < 75) {
+          for (const em of soc.bankEmeralds ?? []) note(em, L.shrine[0], L.shrine[2]);
         }
       }
 
@@ -1084,6 +1065,11 @@ export class Game {
       // and becomes a visible courier heading back to base.
       if (order?.kind === "hunt" && gdist < 8) {
         const emerald = this.ents.find((e) => e.kind === "emerald" && e.alive && Math.hypot(e.pos.x - u.x, e.pos.z - u.z) < 12);
+        // RESTORE v17 (Б8): an unshielded plaza shrine can be robbed — a unit that
+        // reaches it while Tails' workshop is down snatches ONE banked emerald.
+        const shrineDist = Math.hypot(u.x - L.shrine[0], u.z - L.shrine[2]);
+        const shrineOpen = (soc.bankEmeralds?.length ?? 0) > 0 && shrineDist < 14 &&
+          !soc.structures.some((s) => s.kind === "workshop" && s.owner === "tails" && s.built);
         if (emerald && !this.emeraldGuards(emerald.id) && !this.puzzleLocked(emerald.id)) {
           emerald.alive = false; emerald.obj.visible = false;
           soc.orders = soc.orders.filter((o) => o.unitId !== u.id);
@@ -1092,6 +1078,17 @@ export class Game {
           gem.position.y = u.kind === "eggcarrier" ? 30 : u.kind === "eggtank" ? 11 : u.kind === "robot" ? 9 : 5;
           obj.add(gem);
           this.notice(`📡 ${def.name} found emerald #${emerald.id + 1} and is carrying it to base!`, "#ff5a45");
+        } else if (shrineOpen) {
+          const emId = soc.bankEmeralds.shift()!;
+          soc.emeraldSightings = soc.emeraldSightings.filter((s) => s.emerald !== emId);
+          if (this.shrineEms[emId]) this.shrineEms[emId].visible = this.save.emeralds[emId];
+          soc.orders = soc.orders.filter((o) => o.unitId !== u.id);
+          soc.inTransitEmerald = emId; soc.courierUnitId = u.id; soc.eggmanCarrying = true;
+          const gem = M.buildEmerald(EM_COLORS[emId % 7]); gem.scale.setScalar(0.55); gem.name = "carriedEmerald";
+          gem.position.y = u.kind === "eggcarrier" ? 30 : u.kind === "eggtank" ? 11 : u.kind === "robot" ? 9 : 5;
+          obj.add(gem);
+          this.notice(`🏛️ ${def.name} snatched emerald #${emId + 1} off the unshielded plaza shrine!`, "#ff4040");
+          addWorldEvent(soc, "An Egg unit robbed the plaza shrine while its workshop shield was down.");
         } else soc.orders = soc.orders.filter((o) => o.unitId !== u.id);
       }
 
@@ -1446,27 +1443,6 @@ export class Game {
       const dish = st.obj.getObjectByName("radarDish") ?? st.obj.getObjectByName("eggRadar") ?? st.obj.getObjectByName("carrierRadar");
       if (dish) dish.rotation.y += dt * 0.6;
       st.obj.traverse((o) => { if (o.name === "generatorRing") o.rotation.z += dt * (1 + o.id % 3); });
-      // Plaza pedestal: banked emeralds float above it in a slow ring.
-      if (st.s.kind === "vault") {
-        const ring = st.obj.getObjectByName("vaultRing");
-        if (ring) ring.rotation.z += dt * 0.8;
-        let gems = st.obj.getObjectByName("vaultGems") as THREE.Group | undefined;
-        if (gems) {
-          const banked = soc.bankEmeralds ?? [];
-          while (gems.children.length > banked.length) gems.remove(gems.children[gems.children.length - 1]);
-          for (let i = gems.children.length; i < banked.length; i++) {
-            const g = M.buildEmerald(EM_COLORS[banked[i] % 7]);
-            g.scale.setScalar(0.42);
-            gems.add(g);
-          }
-          gems.rotation.y += dt * 0.5;
-          gems.children.forEach((g, i) => {
-            const a = i / Math.max(1, gems!.children.length) * Math.PI * 2;
-            g.position.set(Math.cos(a) * 2.6, Math.sin(this.playTime * 1.6 + i) * 0.35, Math.sin(a) * 2.6);
-          });
-          if (banked.length && this.frame % 40 === 0) this.burst(st.s.x, st.s.y + 7.4, st.s.z, 1, "#8fe8ff", 3, 0);
-        }
-      }
       if (st.s.kind === "base" && st.s.owner === "eggman") {
         let rack = st.obj.getObjectByName("emeraldVault") as THREE.Group | undefined;
         if (!rack) { rack = new THREE.Group(); rack.name = "emeraldVault"; rack.position.set(0, 9 + (st.s.tier ?? 1) * 3, 0); st.obj.add(rack); }
@@ -1753,7 +1729,15 @@ export class Game {
     this.rig.aura.castShadow = false; this.rig.shield.castShadow = false;
 
     this.buildEntities();
-    // Migrate legacy "collected = true" emeralds into Tails' explicit plaza vault.
+    // RESTORE v17 (Б8): the separate "Emerald Pedestal" structure is gone — banked
+    // emeralds sit on the ORIGINAL plaza shrine, shielded by Tails' workshop.
+    // Strip any pedestal/vault structures left over in old saves.
+    for (const st of this.structs.filter((x) => (x.s.kind as string) === "vault")) this.scene.remove(st.obj);
+    this.structs = this.structs.filter((x) => (x.s.kind as string) !== "vault");
+    this.save.social.structures = this.save.social.structures.filter((s) => (s.kind as string) !== "vault");
+    this.save.social.buildJobs = this.save.social.buildJobs.filter((j) => (j.kind as string) !== "vault");
+    for (const em of this.save.social.bankEmeralds ?? []) if (this.shrineEms[em]) this.shrineEms[em].visible = true;
+    // Migrate legacy "collected = true" emeralds into the explicit plaza shrine bank.
     if (!this.save.social.raidFlags.includes("mig:emeraldBank")) {
       for (let i = 0; i < this.save.emeralds.length; i++) {
         if (!this.save.emeralds[i]) continue;
@@ -2356,9 +2340,8 @@ export class Game {
       if (npc.dueling || this.dialog) continue;
       const coins = ["silver", "cream", "vector", "tails"];
       if (coins.includes(owner)) {
-        // Walk it to the plaza pedestal (or plaza centre) and bank it there.
-        const pedestal = this.structs.find((st) => st.s.kind === "vault");
-        const bankX = pedestal ? pedestal.s.x : 0, bankZ = pedestal ? pedestal.s.z : 0;
+        // RESTORE v17 (Б8): walk it to the ORIGINAL plaza shrine and bank it there.
+        const bankX = L.shrine[0], bankZ = L.shrine[2];
         const dist = Math.hypot(npc.pos.x - bankX, npc.pos.z - bankZ);
         if (dist > 10) {
           npc.pos.x += (bankX - npc.pos.x) / dist * spd(owner) * 0.5 * dt;
@@ -3502,26 +3485,27 @@ export class Game {
         if (owner) { this.openDialog(owner, `Welcome back. Need the bed, the stash, or just someone to talk to?`); return; }
       }
     }
-    // Emerald Pedestal: self-service banking in the plaza.
-    const pedestal = this.structs.find((st) => st.s.kind === "vault" && Math.hypot(st.s.x - this.p.x, st.s.z - this.p.z) < 12);
-    if (pedestal) {
+    // RESTORE v17 (Б8): the ORIGINAL plaza shrine is the bank — self-service by [E].
+    if (Math.hypot(L.shrine[0] - this.p.x, L.shrine[2] - this.p.z) < 12) {
       const soc = this.save.social;
       if (soc.carriedEmeralds.length) {
         const n = soc.carriedEmeralds.length;
+        for (const em of soc.carriedEmeralds) if (this.shrineEms[em]) this.shrineEms[em].visible = true;
         soc.bankEmeralds.push(...soc.carriedEmeralds);
         soc.carriedEmeralds = [];
-        this.burst(pedestal.s.x, pedestal.s.y + 7, pedestal.s.z, 34, "#8fe8ff", 12);
+        this.burst(L.shrine[0], L.shrine[1] + 4, L.shrine[2], 34, "#8fe8ff", 12);
         audio.play("emerald");
-        this.toast(`🏛️ ${n} emerald(s) placed on the pedestal${soc.structures.some((s) => s.kind === "workshop" && s.owner === "tails") ? " — shielded by Tails' workshop." : " — WARNING: no workshop shield!"}`, "#8fe8ff", true);
+        this.toast(`🏛️ ${n} emerald(s) placed on the plaza shrine${soc.structures.some((s) => s.kind === "workshop" && s.owner === "tails") ? " — shielded by Tails' workshop." : " — WARNING: no workshop shield!"}`, "#8fe8ff", true);
         this.persist();
         return;
       }
       if (soc.bankEmeralds.length) {
         const em = soc.bankEmeralds.pop()!;
         soc.carriedEmeralds.push(em);
-        this.burst(pedestal.s.x, pedestal.s.y + 7, pedestal.s.z, 20, EM_COLORS[em % 7], 9);
+        if (this.shrineEms[em]) this.shrineEms[em].visible = this.save.emeralds[em];
+        this.burst(L.shrine[0], L.shrine[1] + 4, L.shrine[2], 20, EM_COLORS[em % 7], 9);
         audio.play("emerald");
-        this.toast(`💠 Took the ${L.emeralds.find((s) => s.id === em)?.name ?? "emerald"} off the pedestal (+4%/s boost regen).`, "#ffd23a");
+        this.toast(`💠 Took the ${L.emeralds.find((s) => s.id === em)?.name ?? "emerald"} off the shrine (+4%/s boost regen).`, "#ffd23a");
         this.persist();
         return;
       }
@@ -3803,26 +3787,17 @@ export class Game {
         villain ? "Are you SERIOUS? Hand it over before you change your mind!" : "You'd trust me with one of those?",
         "", giveActs]);
     }
+    // RESTORE v17 (Б8): banking goes through the ORIGINAL plaza shrine — no pedestal builds.
     const workshop = this.structs.find((st) => st.s.kind === "workshop" && st.s.owner === "tails");
-    const pedestal = this.structs.find((st) => st.s.kind === "vault");
-    const atBank = id === "tails" && ((pedestal && Math.hypot(pedestal.s.x - this.p.x, pedestal.s.z - this.p.z) < 18) ||
+    const atBank = id === "tails" && (Math.hypot(L.shrine[0] - this.p.x, L.shrine[2] - this.p.z) < 20 ||
       (workshop && Math.hypot(workshop.s.x - this.p.x, workshop.s.z - this.p.z) < 20));
     if (atBank && soc.carriedEmeralds.length) {
-      if (pedestal) {
-        root.push([`💠 Place ${soc.carriedEmeralds.length} emerald(s) on the pedestal`,
-          "Set them in the bowl — my workshop keeps the shield up, so Eggman has to level the hangar first.",
-          "BANKEM !"]);
-      } else {
-        root.push(["💠 Bank your Chaos Emeralds",
-          "I need somewhere to put them! Let me raise the Emerald Pedestal beside the hangar first.",
-          "", [
-            ["🏛️ Have Tails raise the pedestal now (5 parts)", "On it! Gilded bowl, four posts, one very smug fox.", "BUILDVAULT a+8", undefined, "item:parts:5"],
-            ["Not yet", "Smart. Keep them on you — they speed your boost up anyway.", "a+2"],
-          ]]);
-      }
+      root.push([`💠 Set ${soc.carriedEmeralds.length} emerald(s) on the plaza shrine`,
+        "Set them on the old shrine — my workshop keeps the shield up, so Eggman has to level the hangar first.",
+        "BANKEM !"]);
     }
     if (atBank && (soc.bankEmeralds?.length ?? 0) > 0 && soc.carriedEmeralds.length < 7) {
-      root.push([`🔐 Take banked emeralds off the pedestal (${soc.bankEmeralds.length} held)`,
+      root.push([`🔐 Take banked emeralds off the shrine (${soc.bankEmeralds.length} held)`,
         "They're yours whenever. Just don't lose them like you always do.", "TAKEEM !"]);
     }
     const atHome = this.structs.find((st) => st.s.id === this.homeVisit && st.s.kind === "house" && st.s.owner === id);
@@ -3871,10 +3846,8 @@ export class Game {
     const ownerEnt = this.ents.find((e) => e.npcId === ownerId);
     const ownerFar = !ownerEnt || ownerEnt.pos.distanceTo(this.p) > 16;
     if (s.kind === "workshop") {
-      const pedestal = this.structs.find((x) => x.s.kind === "vault");
       if (soc.carriedEmeralds.length) {
-        if (pedestal) out.push([`💠 Place ${soc.carriedEmeralds.length} emerald(s) on the pedestal`, "Set them in the bowl — the workshop keeps the shield up over them.", "BANKEM !"]);
-        else out.push([`🛋️ Hide ${soc.carriedEmeralds.length} emerald(s) under the couch`, "The first place Eggman checks is NEVER the couch.", "BANKEM !"]);
+        out.push([`🛋️ Stash ${soc.carriedEmeralds.length} emerald(s) here (Tails sets them on the shrine)`, "Under the couch first, then onto the plaza shrine — my shield covers it while the hangar stands.", "BANKEM !"]);
       }
       if ((soc.bankEmeralds?.length ?? 0) > 0 && soc.carriedEmeralds.length < 7)
         out.push([`🔐 Take the stored emeralds (${soc.bankEmeralds.length})`, "Right where you left them.", "TAKEEM !"]);
@@ -4638,33 +4611,37 @@ export class Game {
           continue;
         }
         if (soc.bankEmeralds?.includes(target.emerald)) {
-          // Eggman suspects the plaza vault but only attacks it when powerful.
+          // RESTORE v17 (Б8): the shrine bank is the hardest target — Eggman attacks
+          // Tails' workshop (the shield) first; with the hangar down he sends a unit
+          // straight to the plaza shrine to snatch a banked gem.
           const industry = soc.structures.filter((s) => s.owner === "eggman").length * 3 + soc.units.length;
-          if (industry < 12) { this.persuadeFailed = "Tails' vault is the hardest target on the island — Eggman isn't powerful enough to risk it"; return; }
+          if (industry < 12) { this.persuadeFailed = "The shrine bank is the hardest target on the island — Eggman isn't powerful enough to risk it"; return; }
           const ws = this.structs.find((st) => st.s.kind === "workshop" && st.s.owner === "tails");
           if (ws) {
             const kind = industry >= 18 ? "eggtank" : "robot";
             const def = UNITS[kind as keyof typeof UNITS];
-            if (soc.eggmanParts >= def.parts) {
-              soc.eggmanParts -= def.parts;
-              this.spawnUnit(kind, "eggman", "tails", { x: ws.s.x + 30, z: ws.s.z + 30 });
-              const assault = soc.units[soc.units.length - 1];
-              if (assault) assault.targetStruct = ws.s.id;
-              this.notice(`🥚 Eggman is raiding TAILS' WORKSHOP to steal the vault! (${industry} industry power)`, "#ff4040");
-            } else this.persuadeFailed = "He lacks the parts for a vault assault"; return;
+            if (soc.eggmanParts < def.parts) { this.persuadeFailed = "He lacks the parts for a workshop assault"; return; }
+            soc.eggmanParts -= def.parts;
+            this.spawnUnit(kind, "eggman", "tails", { x: ws.s.x + 30, z: ws.s.z + 30 });
+            const assault = soc.units[soc.units.length - 1];
+            if (assault) assault.targetStruct = ws.s.id;
+            this.notice(`🥚 Eggman is raiding TAILS' WORKSHOP to drop the shrine's shield! (${industry} industry power)`, "#ff4040");
             continue;
           }
-          // Hangar already down: the pedestal's shield is gone, so crack it open.
-          const vault = this.structs.find((st) => st.s.kind === "vault");
-          if (vault) {
+          // Hangar already down: send a unit to rob the unshielded shrine.
+          {
             const kind = industry >= 18 ? "eggtank" : "robot";
             const def = UNITS[kind as keyof typeof UNITS];
-            if (soc.eggmanParts < def.parts) { this.persuadeFailed = "He lacks the parts to crack the pedestal"; return; }
-            soc.eggmanParts -= def.parts;
-            this.spawnUnit(kind, "eggman", "tails", { x: vault.s.x + 26, z: vault.s.z + 26 });
-            const assault = soc.units[soc.units.length - 1];
-            if (assault) assault.targetStruct = vault.s.id;
-            this.notice("🥚 The workshop shield is down — Eggman is cracking the Emerald Pedestal open!", "#ff4040");
+            const free = soc.units.find((u) => !soc.orders.some((o) => o.unitId === u.id) && !u.target);
+            if (free) {
+              soc.orders.push({ id: soc.unitSeq++, kind: "hunt", unitId: free.id, x: L.shrine[0], z: L.shrine[2], target: free.target });
+            } else if (soc.eggmanParts >= def.parts) {
+              soc.eggmanParts -= def.parts;
+              this.spawnUnit(kind, "eggman", "tails");
+              const thief = soc.units[soc.units.length - 1];
+              if (thief) soc.orders.push({ id: soc.unitSeq++, kind: "hunt", unitId: thief.id, x: L.shrine[0], z: L.shrine[2], target: thief.target });
+            } else { this.persuadeFailed = "He lacks the parts to raid the shrine"; return; }
+            this.notice("🥚 The workshop shield is down — an Egg unit is moving on the plaza shrine!", "#ff4040");
             continue;
           }
         }
@@ -4691,33 +4668,28 @@ export class Game {
         audio.play("boss"); this.camShake = 0.8;
         continue;
       }
-      if (tk === "BUILDVAULT") {
-        if (!this.takeItem("parts", 5)) { this.persuadeFailed = "The pedestal needs 5 spare parts"; return; }
-        const ws = this.structs.find((st) => st.s.kind === "workshop" && st.s.owner === "tails");
-        if (!soc.buildJobs.some((j) => j.owner === "tails")) this.queueBuildJob("tails", "vault", null, ws ? { x: ws.s.x + 20, z: ws.s.z + 4 } : undefined);
-        else { this.giveItem("parts", 5); this.persuadeFailed = "Tails is busy with another job right now"; return; }
-        continue;
-      }
       if (tk === "BANKEM") {
-        const vault = this.structs.find((st) => st.s.kind === "vault");
-        if (!vault) { this.persuadeFailed = "Tails has to raise the Emerald Pedestal first"; return; }
+        // RESTORE v17 (Б8): banking = the ORIGINAL plaza shrine, no structure needed.
+        if (!soc.carriedEmeralds.length) { this.persuadeFailed = "You aren't carrying any emeralds"; return; }
         if (!soc.bankEmeralds) soc.bankEmeralds = [];
         const count = soc.carriedEmeralds.length;
+        for (const em of soc.carriedEmeralds) if (this.shrineEms[em]) this.shrineEms[em].visible = true;
         soc.bankEmeralds.push(...soc.carriedEmeralds);
-        const tailsNpc = this.ents.find((e) => e.npcId === "tails");
-        if (tailsNpc) { tailsNpc.bark = `${count} emeralds on the pedestal. My shield's holding.`; tailsNpc.barkT = 10; }
-        this.burst(vault.s.x, vault.s.y + 7, vault.s.z, 30, "#8fe8ff", 12);
-        audio.play("emerald");
-        this.notice(`💠 ${soc.carriedEmeralds.length} emerald(s) set on the Emerald Pedestal — shielded while Tails' workshop stands.`, "#8fe8ff");
         soc.carriedEmeralds = [];
-        addWorldEvent(soc, "Sonic stored Chaos Emeralds in Tails' workshop vault.");
+        const tailsNpc = this.ents.find((e) => e.npcId === "tails");
+        if (tailsNpc) { tailsNpc.bark = `${count} emerald(s) on the shrine. My shield's holding.`; tailsNpc.barkT = 10; }
+        this.burst(L.shrine[0], L.shrine[1] + 4, L.shrine[2], 30, "#8fe8ff", 12);
+        audio.play("emerald");
+        this.notice(`💠 ${count} emerald(s) set on the plaza shrine — shielded while Tails' workshop stands.`, "#8fe8ff");
+        addWorldEvent(soc, "Sonic stored Chaos Emeralds on the plaza shrine.");
         this.persist();
         continue;
       }
       if (tk === "TAKEEM") {
-        if (!soc.bankEmeralds?.length) { this.persuadeFailed = "The vault is empty"; return; }
+        if (!soc.bankEmeralds?.length) { this.persuadeFailed = "The shrine bank is empty"; return; }
+        for (const em of soc.bankEmeralds) if (this.shrineEms[em]) this.shrineEms[em].visible = this.save.emeralds[em];
         soc.carriedEmeralds.push(...soc.bankEmeralds);
-        this.notice(`💠 Took ${soc.bankEmeralds.length} emerald(s) back from the vault.`, "#8fe8ff");
+        this.notice(`💠 Took ${soc.bankEmeralds.length} emerald(s) back from the shrine.`, "#8fe8ff");
         soc.bankEmeralds = [];
         continue;
       }
@@ -6627,15 +6599,12 @@ export class Game {
           Math.hypot(st.s.x - this.p.x, st.s.z - this.p.z) < (STRUCTURES[st.s.kind as keyof typeof STRUCTURES].w / 2 + 6));
         if (eggNear) prompt = `🥚 [E] Mess with the ${STRUCTURES[eggNear.s.kind as keyof typeof STRUCTURES].name}`;
       }
-      const pedestal = this.structs.find((st) => st.s.kind === "vault" && Math.hypot(st.s.x - this.p.x, st.s.z - this.p.z) < 12);
-      if (pedestal && !prompt) {
+      // RESTORE v17 (Б8): banking prompt at the ORIGINAL plaza shrine.
+      if (!prompt && Math.hypot(L.shrine[0] - this.p.x, L.shrine[2] - this.p.z) < 12) {
         const held = this.save.social.carriedEmeralds.length, banked = this.save.social.bankEmeralds?.length ?? 0;
         const shielded = this.save.social.structures.some((s) => s.kind === "workshop" && s.owner === "tails");
-        prompt = held
-          ? `🏛️ [E] Place ${held} emerald(s) on the pedestal (${banked} banked${shielded ? ", shielded" : ", UNSHIELDED"})`
-          : banked
-            ? `🏛️ [E] Take an emerald off the pedestal (${banked} banked${shielded ? " · shielded by the workshop" : " · UNSHIELDED"})`
-            : `🏛️ Emerald Pedestal — empty${shielded ? " · shielded by Tails' workshop" : " · UNSHIELDED (workshop down)"}`;
+        if (held) prompt = `🏛️ [E] Set ${held} emerald(s) on the shrine (${banked} banked${shielded ? ", shielded" : ", UNSHIELDED"})`;
+        else if (banked) prompt = `🏛️ [E] Take an emerald off the shrine (${banked} banked${shielded ? " · shielded by the workshop" : " · UNSHIELDED"})`;
       }
         if (e.kind === "npc" && !e.dueling) {
           const id = e.npcId!;
@@ -6766,7 +6735,7 @@ export class Game {
       .map((k) => ({ id: k, name: ITEMS[k].name, icon: ITEMS[k].icon, n: this.inv[k] ?? 0 }));
     if (soc.masterEmerald === "sonic") h.inventory.unshift({ id: "master", name: "Master Emerald", icon: "💠", n: 1 });
     if (carried) h.inventory.unshift({ id: "ce", name: "Carried Emeralds", icon: "💎", n: carried });
-    if (soc.bankEmeralds?.length) h.inventory.unshift({ id: "be", name: "On the Emerald Pedestal", icon: "🏛️", n: soc.bankEmeralds.length });
+    if (soc.bankEmeralds?.length) h.inventory.unshift({ id: "be", name: "On the Plaza Shrine", icon: "🏛️", n: soc.bankEmeralds.length });
     const emCount = carried + (soc.bankEmeralds?.length ?? 0);
     if (emCount > 0 && !h.inventory.some((i) => i.id === "ce")) h.inventory.unshift({ id: "ce", name: "Chaos Emeralds", icon: "💎", n: emCount });
     h.structures = soc.structures.map((s) => {
