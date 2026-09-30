@@ -1,0 +1,151 @@
+# TASKS — Low-Poly Sonic: Emerald Plains Zone
+
+Legend: [x] done • [ ] todo • Status tag: CORE / EXPANSION / EXPERIMENT
+
+## Phase 1 — Foundation
+- [x] CORE Project structure (React + Vite + Tailwind + three.js), single-file build
+- [x] CORE Game loop with dt clamp + adaptive physics sub-stepping (anti-tunneling at 300+ km/h)
+- [x] CORE Sonic controls: run (momentum, slope physics, skid), jump (variable height), double jump, air dash
+- [x] CORE Spin dash (charge + release, rolling with slope acceleration), stomp
+- [x] CORE Homing attack w/ target selection + reticle + chain bonus
+- [x] CORE Boost (ground + air boost), boost gauge, refilled by rings / badniks / tricks
+- [x] CORE Third-person camera: mouse/pointer-lock/drag/gamepad, auto-follow, speed-based FOV/distance, terrain clipping, shake
+- [x] CORE Low-poly procedural rendering (flat-shaded, vertex-colored terrain, checkered Green Hill cliffs)
+- [x] CORE Collision: exact triangle heightfield, AABB boxes, cylinders, spatial hash grid, ceilings, steep-wall blocking
+- [x] CORE HUD: rings, time, score, speed (km/h), boost gauge, emeralds, minimap
+- [x] CORE Error handling (try/catch in loop, WebGL failure screen, safe localStorage)
+
+## Phase 2 — Core systems
+- [x] CORE Fixed, deterministic zone (fixed seeds, hand-authored landmarks) — identical every session
+- [x] CORE Rings (instanced), respawn when far away, scatter-on-hit & recollect
+- [x] CORE Springs, dash panels, dash rings, bumpers, updraft fans, balloons
+- [x] CORE Grind rails (auto-propelled, slope-aware, jump off) and scripted loop-de-loops
+- [x] CORE Badniks: Motobug (patrol/chase), Buzz Bomber (hover/shoot) + respawn
+- [x] CORE Damage, invulnerability, shield, checkpoints (star posts), drowning / out-of-bounds respawn
+- [x] CORE Water running above ~100 km/h
+- [x] CORE Save system (localStorage) with schema migration
+
+## Phase 3 — Expansion
+- [x] EXPANSION 7 Chaos Emeralds with unlock conditions (climb, trial, boss, red rings, water run, sky rails)
+- [x] EXPANSION Super Sonic (7 emeralds + 50 rings; ring drain; faster; invincible; music speed-up)
+- [x] EXPANSION Egg Colossus boss (stomp shockwaves, 3 weak-point orbs, rematches with best time)
+- [x] EXPANSION 4 Time Trials with medals + best times
+- [x] EXPANSION Time-trial ghost replays of your best run
+- [x] EXPANSION 2 Badnik Blitz challenges
+- [x] EXPANSION 4 Towers (spiral rails) that reveal quadrant collectibles on the map
+- [x] EXPANSION Cyloop (Frontiers-style lasso): kills enemies, breaks monitors, awakens glyphs, hits boss, spawns rings
+- [x] EXPANSION 20 Red Star Rings, 12 Lost Chao (appear in the Chao Garden), 8 Glyph Stones
+- [x] EXPANSION Air tricks after springs/dash rings/rails (score + boost)
+- [x] EXPANSION NPCs (Tails, Knuckles, Amy) with progress-aware dialogue
+- [x] EXPANSION 20 Missions (achievements)
+- [x] EXPANSION Day/night cycle, sun/moon/stars, drifting clouds
+- [x] EXPANSION Ambient life: bird flocks, jumping fish, freed flickies, windmills, swaying sunflowers, wandering Chao
+- [x] EXPANSION Region name banners, big zone map, rotating minimap w/ icons
+- [x] EXPANSION Synth SFX + fixed chiptune music loop
+- [x] EXPANSION Pause menu: progress/completion %, missions, settings, controls
+- [x] EXPANSION Gamepad support
+- [x] EXPANSION Speed lines overlay, boost aura, particles
+- [x] EXPANSION First-time tutorial panel, ring milestones
+- [x] EXPANSION Light Speed Dash (E near rings zips along ring trails)
+- [x] EXPANSION Gradient sky dome, fog matched to horizon, animated low-poly water waves (shader injection)
+- [x] EXPANSION Night fireflies (fixed positions), rail grind sound, Sonic idle foot-tap animation
+- [x] EXPANSION All-Emeralds speedrun timer stat
+- [x] CORE Fixes: variable-jump no longer cuts homing bounce; rail endpoint boarding rules (no attach/detach loops)
+- [x] EXPANSION 12 Iconic Sonic Characters in the zone: Tails, Knuckles, Amy, Shadow, Dr. Eggman, Rouge, Metal Sonic, Big & Froggy, Blaze, Silver, Vector, Cream & Cheese
+- [x] EXPANSION Interactive Branching Dialogue & Choice Hub (`1-9` keys or mouse click) with affinity meters & dynamic titles
+- [x] EXPANSION Live 3D Character Duels ("Beat their ass" mode) against any of the 12 characters with Rival Boss HP bar, attacks & knockouts
+- [x] EXPANSION Master Emerald & Stepped Altar behind Knuckles: Trick Knuckles (5 schemes) or beat him up, physically steal & carry the Master Emerald, return it, blame Rouge/Eggman, or sell/entrust it to Eggman, Rouge, or Shadow
+- [x] EXPANSION Marry Amy & Divorce Amy system (wedding ceremony, alimony debt, Chao custody battle, remarriage)
+- [x] EXPANSION Sonadow Romance Arc (Confess to Shadow -> Boyfriends -> Soulmates -> Chaos Husbands + Dual Chaos Control)
+- [x] EXPANSION Unite with Dr. Eggman (Eggman Empire faction, Badniks stand down, 5 Imperial Ranks, Orbital Strike, or Double-Cross Betrayal)
+- [x] EXPANSION Active 3D Companion System (any character can follow Sonic, fight badniks, and trigger 3-way Crossover Banter with other NPCs)
+- [x] EXPANSION `[G]` Special Power: Chaos Control (time-slow + warp dash) & Egg Fleet Orbital Laser
+- [x] EXPANSION 3D Overhead Speech Bubbles, Live Zone Comms Gossip Banner, Big Fishing Minigame, Metal Sonic Reprogramming, Pause Menu Characters & Fast-Warp Tab, 30 Missions
+
+## v3 — Dialogue Trees, Mechanical Actions & Living Cast
+- [x] CORE Real branching DIALOGUE TREE engine (`src/game/acts.ts` + `actsA–F.ts`): every option can open sub-choices, e.g. Knuckles' "Do you want to get punched into orbit?" → **Yes** actually launches Sonic into the sky.
+- [x] CORE Data-driven EFFECT system (~45 effect verbs: rings, boost, shoes, shield, invincibility, orbit-launch, quake, time-slow, night-skip, flickies, pickpocket, companion toggle, warp, trick, marry, divorce, sonadow, hack, faction, Master Emerald transfers, fights, KO…). Every authored action can run real world mechanics.
+- [x] EXPANSION 6 content packs of branching actions across all 12 characters (paged 7-at-a-time, 9 slots kept: 7 actions + More/Back + Close).
+- [x] EXPANSION Autonomous NPC↔NPC AFFAIRS: characters physically walk to visit each other and hold two-sided conversations as 3D speech bubbles; distant pairs show on the Zone Comms panel.
+- [x] FIX Zone chatter no longer repeats until the whole pool is exhausted, and stays on screen 16s (was 7.5s) so it is readable.
+- [x] FIX Long option labels now wrap instead of being cut off.
+- [x] FIX Unique-line counter is now a real Set of discovered line IDs (`seen[]`) with "✦ new" markers, an X/Y readout in the dialog footer, and a progress bar in the pause menu.
+- [x] FIX Dying/drowning while carrying the Master Emerald now DROPS it back to Knuckles' altar (no more respawning with it).
+
+## v4 — Combinatorial Content Engine (1200+ actions / 10,000+ lines target)
+- [x] CORE `genActs.ts`: deterministic combinatorial generator crossing 55 world SUBJECTS (characters, places, things — each with a canonical fact) with 12 per-character VOICE templates (opinions, requests, thanks, anger, stories, dares, barks).
+- [x] EXPANSION Per character: ~52 "Ask about X" trees (each with 2 follow-up children), 24 mechanical requests (rings/boost/shoes/shield/invincibility/launch/quake/warp/time-slow/night-skip/spar/companion…), 10 dare trees (do it / double stakes / chicken out), 10 three-part story chains with rewards, 24 compliments, 15 escalating insults.
+- [x] EXPANSION Totals now computed at runtime and shown in the pause menu: ~3,900 actions (~2,800 with mechanical effects) and ~10,200 unique lines. The dialog footer shows discovered X/Y.
+- [x] EXPANSION Category-based root menu (Requests / Ask-about / Dares / Stories / Compliments / Insults / Signature / Heart-to-heart) so hundreds of options stay navigable in the 9-slot layout; `[0]` = back (fixed key clash with `[8]` More).
+- [x] EXPANSION 528 generated NPC↔NPC banter exchanges (66 pairs × 8 templates) interleaved with handwritten affairs; 30+ generated barks per character.
+- [x] EXPANSION Night routines: Big/Cream/Tails/Amy/Vector doze with sleepy barks after dark; Shadow & Rouge become night owls.
+
+## v4.1 — Quests, News, Debates & Routines
+- [x] EXPANSION 12 per-character QUEST chains (`src/game/quests.ts`): accept in dialogue, 3 tracked objectives each (region visits, live speed thresholds, stat deltas: badniks/rings/tricks/rail/water/cyloops/loops), HUD quest tracker with progress pips, ring+affinity+score rewards, abandon option, Chronicles entry, 3 new missions (First Errand / Freelance Hero / Everyone's Hero).
+- [x] EXPANSION "📰 Current events" category: dynamically built from world state — characters comment on the Master Emerald's current holder, your marriage/divorce, Sonadow, the Eggman alliance, emerald/Chao counts, quest progress and the latest headline, each in their own voice.
+- [x] EXPANSION "🗣️ Hot takes & debates": 20 debates, each character holds a FIXED stance (deterministic per character); side with them, argue, or bet 10 rings on changing their mind (you win the bet only against characters who disagree).
+- [x] EXPANSION Full night routines: sleepers physically walk home and lie down to sleep after dark (not just barks); night owls keep patrolling.
+- [x] FIX Missions array now sized from MISSIONS.length (32→38 entries no longer truncated on reload).
+- [x] FIX `[0]` = Back key (was clashing with `[8]` More in nested menus).
+- [x] TOTALS (live-computed, shown in pause menu): ~5,000 actions (~3,000 with mechanical effects) and ~12,000 unique lines — targets of 1,200 actions / 10,000 lines exceeded.
+
+## v5 — Mini-RPG Restructure: Inventory, Mini-Snaps, Super Actions & a Buildable World
+- [x] CORE `src/game/inventory.ts`: 22 tracked items (junk/food/tech/key/power) with a real `Inventory` that save/loads; 10 structure types (house, workshop, Egg base, turret, mega spring, booster pad, Tornado, Chao garden, statue, Chaos generator) each with HP, cost and parts cost.
+- [x] CORE Requirement gating (`superActs.ts` 5th tuple slot + `checkReq`/`probeReq`): options are **hidden** unless the player has the item/rings, the relationship level, the emerald, or the world state required — and fail gracefully with a named reason if attempted.
+- [x] EXPANSION **Mini-snap lines** (`snapTree`): ~5–9 per character, each a natural dialogue line with a real item mechanic. Deliberately **uneven** — Tails gives gadgets/parts, Amy gives rings/cookies, Knuckles gives shards/gems, Rouge gives gems & steals, Big gives fish/lures, Blaze gives Sol charms, Silver gives psychic cores/fruit, Cream gives cookies/flowers, Vector only gives for a fee, Eggman only trades, Shadow only at high trust. Enemies get no gifts except rare gags (Amy's 1-ring joke, Eggman's badnik core).
+- [x] EXPANSION **Super actions** (`superTree`): build 12 structures (houses for Amy/Big/Vector/Cream, workshop, springs, boosters, Chao garden, statue, generator, Egg bases & turrets), raid/rob/destroy any standing structure, Shadow's Chaos Blast annihilation, Rouge's heists, Eggman badnik raids, declare WAR / broker TRUCE, Silver's **time revert** that undoes your last destruction, stealing Metal Sonic's core code (and reverting him), the multi-level **Tornado** upgrade + flying + air-bombing, and all Master Emerald transfer plots.
+- [x] EXPANSION Structures are real 3D buildings in the world with HP; **stomp into a building to smash it**, bomb them from the Tornado at Lv 2+, and hostile turrets shoot Sonic during WAR.
+- [x] EXPANSION Menu restructured into RPG form: `[Quest] → 🌟 Super actions → 🎁 Give & take → ⭐ Story actions → 📰 Current events → generated categories → 💖 Heart-to-heart`.
+- [x] EXPANSION HUD inventory panel + structure list with owner/HP bars; 8 new missions (Foreman, General Contractor, Mach 1 Aviation, Ace Pilot, Demolition Day, War Is Hell, Master Thief).
+- [x] FIX a file-corruption bug introduced while editing the engine (duplicated `spawnFlicky` block + stray map-label tail).
+
+## v6 — Dialogue System Fix Pass + New Dialogue Mechanics
+### Bugs fixed
+- [x] FIX Requirements were only pre-filtered at the root; **nested** lists (build menu, sub-branches) were never gated. Now `filterGated` is recursive and requirements are re-checked **at selection time** with an in-character refusal.
+- [x] FIX Builds deducted rings without checking the player had them (clamped to 0). All build options now require both parts **and** rings up front.
+- [x] FIX After every mini-snap the menu kicked you back to the root and the list went stale (counts/gates didn't refresh). Lists now rebuild from a remembered breadcrumb path after every action.
+- [x] FIX Saved structures were never re-spawned on load (edit had silently not applied) — buildings now persist visually across sessions.
+- [x] FIX HUD inventory/structure panel was never populated (same silent edit failure).
+- [x] FIX Chili dogs tracked in two places (`soc.chiliDogs` vs `inv.chilidog`); now one source of truth with a one-time migration.
+- [x] FIX Robbery loot used `Math.random` — now deterministic per structure (30 + build cost).
+- [x] FIX Silver's time revert built a random house; it now restores the **exact** destroyed structure in place at full HP.
+- [x] FIX Destroying the Tornado now actually downgrades its level.
+### Colours by line type (left border + text + legend under every dialogue)
+- [x] 🟡 Quest · 🟠 Super action · 🟢 Receive item/rings · 🟧 Give/pay · 🩷 Story · 🔴 Fight · 💛 Gag/orbit · 💜 More choices · 🔵 Talk · ⚪ 🔒 Locked (missing item/rings, with the reason shown inline)
+### New dialogue mechanics
+- [x] EXPANSION **Mood** (−3…+3 per character): roasts/threats/robbing drop it, gifts/flirts raise it, decays one notch per conversation. At −2 the character refuses **everything** until you apologise, bribe, or bring a peace-offering chili dog.
+- [x] EXPANSION **Loans & debt**: Amy (40→40), Rouge (60→80 with interest), Vector (50→70) lend rings; unpaid debt blocks new loans, costs affinity every visit, and changes their greeting until repaid (full or half).
+- [x] EXPANSION **Barter**: item-for-item swaps generated from each character's `wants`/`gives` — every character trades different goods.
+- [x] EXPANSION **Bribe / threaten**: the only ways hostile characters ever "give" — bribe costs 50 rings, threats require a prior duel win and cost reputation.
+- [x] EXPANSION **Promises**: make a promise (house for Amy, 10 parts for Tails, lure for Big, altar untouched for Knuckles, all Chao for Cream) and fulfil it later for a large payoff.
+- [x] EXPANSION **Persuasion checks** (deterministic: affinity + reputation/5 + mood×5 vs threshold): legitimately *borrow* the Master Emerald from Knuckles, get Shadow to teach Chaos Control, talk Eggman into surrendering a fortification, get debt forgiven, etc. Failure lowers mood.
+- [x] EXPANSION **Reputation** (−100 villain … +100 hero) moved by heists, wars, alliances, truces, kept promises, demolitions; gates villain-only and hero-only options; changes greetings.
+- [x] EXPANSION **Greeting layer** reacts to mood, unpaid debt, reputation and your last act with that character.
+- [x] EXPANSION **Structure perks**: generator refills boost nearby, garden heals/shields, statue drips score, mega spring & booster pad physically work, workshop halves build costs and produces parts, owned houses leave rings on the porch.
+- [x] EXPANSION **War escalation**: Eggman auto-builds turrets/bases at fixed sites every 75 s (cap 7); destroying every fortification forces a truce and +20 reputation.
+- [x] EXPANSION **Closed economy**: badniks drop cores (every 3rd) and parts (every 5th); rocks hide gems/flowers by fixed id; demolished buildings salvage parts.
+
+## v7 — Autonomous Builders, Egg War Machine & Player Demolition
+- [x] CORE FIX Trading was broken: `i+parts:1` parsed the count as the item id, so goods went to a junk key. Item tokens are now regex-parsed and every cost is validated **before** any reward is granted (no partial trades, no minted items).
+- [x] CORE FIX `giveItem`/`takeItem` route rings correctly and keep the legacy chili-dog counter in sync.
+- [x] EXPANSION Houses are real, walk-in homes: cutaway interior with bed, table, lamp and a working doorway; `[E]` enters and exits, the roof hides while you're inside, and residents move in — commuting to their old post by day, sleeping in their bed at night.
+- [x] EXPANSION Home activities: rest (skips time, restores shield/boost), cook a shared meal, repair the house, host a party that physically summons guests, decorate, and a **shared stash** you can deposit into and withdraw from (stealing from a hostile owner is noticed).
+- [x] EXPANSION Residents craft items into their home chest on a schedule and invite neighbours over.
+- [x] EXPANSION The Tornado is a real aircraft: a proper low-poly plane model that parks in the world, boards with `[E]`, and flies with throttle/steer/climb, a chase camera, an airspeed+altitude HUD, `[E]` auto-landing, and `[G]` bombing at Lv 2+.
+- [x] EXPANSION Tornado air-mail: accept a delivery from Tails, then fly low over the recipient's home to complete it for rings and affinity.
+- [x] EXPANSION **Autonomous builders** — Tails banks materials and builds his own workshop, then his own house. Eggman builds a base, then Egg Mines, a villa, and (when angry) a Robot Factory and turrets. Neither builds for a third party for free; paid **contracts** are a separate dialogue option.
+- [x] EXPANSION **Egg Mines** produce parts into Eggman's private vault. He sells them (60 rings / 5, 130 / 12), you can extort or steal them, Tails can jam the network, and smashing a mine loots parts but enrages him.
+- [x] EXPANSION **War machines**: Eggmobile, Egg Walker and Egg Carrier are built from his stockpile and sent at characters or their homes. They travel, attack, and appear in a live raid HUD.
+- [x] EXPANSION **Defence simulation**: victims fight back, and when outnumbered nearby friends rally automatically; you can also ask a character to join the defence or shelter the victim in their home.
+- [x] EXPANSION **Eggman declares war on his own** once his affinity hits −80 (or when you wreck his economy), with no dialogue needed.
+- [x] EXPANSION **Player demolition**: boost, spin dash, roll, homing attack and stomp now damage buildings and war machines directly, with damage scaled by speed and a shockwave on ground pound.
+- [x] EXPANSION New non-building super actions: Guardian Pact, Shadow's night patrol, boulder/speed contests, zone festival, Chaotix mine investigation, bounty board, Rouge's vault heist, Silver's foresight, Blaze's scorch, Cream's peace plea, Big's lake salvage, Metal's intercept order, directed strikes and machine recall.
+- [x] EXPANSION 7 new missions covering demolition, machine kills, rallies, air-mail, the festival and pacts.
+
+## Next up
+- [ ] Quest sequels and multi-chapter arcs
+- [ ] Weather system on a fixed schedule
+- [ ] Characters rebuilding their own destroyed homes over time
+- [ ] More badnik types (turret, shielded) and a second boss
+- [ ] Grind-rail switching (left/right)
+- [ ] Controller rebinding UI
