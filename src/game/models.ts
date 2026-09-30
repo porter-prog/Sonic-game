@@ -649,7 +649,7 @@ export function buildStructureModel(kind: string, tier = 1, ownerColor = "#4a6ac
     }
     // The hangar interior is a walkable workshop: workbench, tool wall, crates,
     // a chalkboard of blueprints and a bed in the back for late-night builds.
-    add(new THREE.BoxGeometry(18.4, 0.4, 16.4), mat("#8a6a44"), 0, 0.7, 0);
+    add(new THREE.BoxGeometry(17.6, 0.28, 15.6), mat("#8a6a44"), 0, 0.78, 0); // RESTORE: пол утоплен внутрь стен — мигание граней устранено
     add(new THREE.BoxGeometry(6, 0.9, 2.4), mat("#936a42"), -3, 1.2, -5.5, "workbench");
     add(new THREE.BoxGeometry(5.6, 0.16, 2.1), mat("#c9ced6"), -3, 1.71, -5.5);
     for (let i = 0; i < 4; i++) add(new THREE.IcosahedronGeometry(0.2, 0), mat("#ffd23a"), -5 + i * 1.3, 1.85, -5.5);

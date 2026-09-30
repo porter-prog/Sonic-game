@@ -48,6 +48,8 @@ interface Ent {
   visitTarget?: THREE.Vector3 | null; visitT?: number;
   roamTarget?: { x: number; z: number } | null; roamT?: number;
   stuckT?: number;   // only a genuinely stuck character may teleport home
+  greetCd?: number;  // пауза между приветствиями при подходе игрока
+  barkPause?: number; // тишина между репликами над головой
 }
 interface Particle { x: number; y: number; z: number; vx: number; vy: number; vz: number; life: number; max: number; size: number; c: THREE.Color; grav: number }
 interface Spill { pos: THREE.Vector3; vel: THREE.Vector3; life: number; alive: boolean; lost: boolean }
@@ -1388,9 +1390,57 @@ export class Game {
     this.persist();
   }
 
+  // RESTORE (обзор): на T2+ от задней стены мастерской к алтарю тянутся силовые
+  // кабели на пилонах — видимая связь «щит ангара → печати изумрудов».
+  private shrineCable: THREE.Group | null = null;
+  private updateShrineCable() {
+    const ws = this.save.social.structures.find((x) => x.kind === "workshop" && x.owner === "tails" && x.built && (x.tier ?? 1) >= 2);
+    if (ws && !this.shrineCable) {
+      const g = new THREE.Group();
+      const a = new THREE.Vector3(ws.x, ws.y + 3.4, ws.z - STRUCTURES.workshop.d / 2 + 0.4);
+      const b = new THREE.Vector3(L.shrine[0], L.shrine[1] + 2.4, L.shrine[2]);
+      const dist = a.distanceTo(b);
+      const segs = Math.max(2, Math.ceil(dist / 18));
+      const tops: THREE.Vector3[] = [a];
+      for (let i = 1; i < segs; i++) {
+        const tt = i / segs;
+        const x = a.x + (b.x - a.x) * tt, z = a.z + (b.z - a.z) * tt;
+        const gy = Math.max(heightAt(x, z), 0);
+        tops.push(new THREE.Vector3(x, gy + 4.2, z));
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.34, 4.2, 0.34), M.mat("#5a6472", { std: true }));
+        post.position.set(x, gy + 2.1, z);
+        g.add(post);
+        const cap = new THREE.Mesh(new THREE.IcosahedronGeometry(0.22, 0), M.mat("#3ff0ff", { emissive: "#3ff0ff", ei: 0.7 }));
+        cap.position.set(x, gy + 4.25, z);
+        g.add(cap);
+      }
+      tops.push(b);
+      for (const off of [-0.3, 0.3]) {
+        const pts: THREE.Vector3[] = [];
+        for (let i = 0; i < tops.length - 1; i++) {
+          const p0 = tops[i], p1 = tops[i + 1];
+          for (let k = 0; k <= 8; k++) {
+            const tt = k / 8;
+            const sag = Math.sin(tt * Math.PI) * 1.1;
+            pts.push(new THREE.Vector3(p0.x + (p1.x - p0.x) * tt + off, p0.y + (p1.y - p0.y) * tt - sag, p0.z + (p1.z - p0.z) * tt));
+          }
+        }
+        const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),
+          new THREE.LineBasicMaterial({ color: "#22343f" }));
+        g.add(line);
+      }
+      this.scene.add(g);
+      this.shrineCable = g;
+    } else if (!ws && this.shrineCable) {
+      this.scene.remove(this.shrineCable);
+      this.shrineCable = null;
+    }
+  }
+
   private updateStructures(dt: number) {
     // ---- WAR ESCALATION: Eggman builds on a fixed 75s cadence at fixed sites until stopped ----
     const soc = this.save.social;
+    if (this.frame % 90 === 0) this.updateShrineCable();
     this.updateRobotProduction(dt);
 
     // ---- AUTONOMOUS ECONOMY: builders work on their own schedule ----
@@ -3320,8 +3370,10 @@ export class Game {
       let obj = this.cageObjs.get(c.em);
       if (!obj) {
         obj = M.buildCage();
-        const gy = Math.max(heightAt(c.x, c.z), 0);
+        const nrm = new THREE.Vector3();
+        const gy = Math.max(heightAt(c.x, c.z, nrm), 0);
         obj.position.set(c.x, gy, c.z);
+        obj.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), nrm); // всегда по нормали
         const gem = M.buildEmerald(EM_COLORS[c.em % 7]); gem.scale.setScalar(0.8); gem.position.y = 1.4; gem.name = "cagedGem";
         obj.add(gem);
         this.scene.add(obj); this.cageObjs.set(c.em, obj);
@@ -3703,6 +3755,22 @@ export class Game {
       case "npc": {
         // Eggman is the only character who can be attacked outright with no dialogue.
         if (e.npcId === "eggman" && atk && !e.dueling) {
+          const socE = this.save.social;
+          if (socE.inTransitEmerald !== null && socE.courierUnitId === null) {
+            // RESTORE (обзор): первый удар выбивает клетку из захвата — она падает
+            // на землю; второй удар уже начинает драку с Эггманом.
+            const emK = socE.inTransitEmerald;
+            socE.inTransitEmerald = null; socE.eggmanCarrying = false;
+            socE.cagedEmeralds.push({ em: emK, x: e.pos.x + 2.2, z: e.pos.z + 2.2 });
+            this.burst(e.pos.x, e.pos.y + 1, e.pos.z, 26, EM_COLORS[emK % 7], 12);
+            audio.play("hit"); this.camShake = 0.35;
+            e.bark = "MY CARGO! You'll pay for that, hedgehog!"; e.barkT = 8;
+            this.notice(`💥 Knocked the cage loose — emerald #${emK + 1} is grounded again!`, "#7dffb0");
+            if (!this.grounded && !homing && this.state === "normal") { this.vel.set(-this.facing.x * 8, 19, -this.facing.z * 8); this.jumpCount = 1; }
+            e.cd = 0.6;
+            this.persist();
+            break;
+          }
           this.startNpcDuel(e);
           this.hitNpc(e, this.super ? 2 : 1);
           if (!this.grounded && !homing && this.state === "normal") { this.vel.set(-this.facing.x * 8, 19, -this.facing.z * 8); this.jumpCount = 1; }
@@ -6394,7 +6462,7 @@ export class Game {
         case "redring": e.obj.rotation.y += dt * 2; e.obj.position.y = e.pos.y + Math.sin(t * 2 + e.phase) * 0.3; break;
         case "emerald": {
           e.obj.rotation.y += dt * 1.5; e.obj.position.y = e.pos.y + Math.sin(t * 1.5) * 0.4;
-          if (e.cage) e.cage.rotation.y += dt * 0.2;
+          if (e.cage) { const sr = e.cage.getObjectByName("sealRing"); if (sr) sr.rotation.z += dt * 0.4; } // RESTORE: вращение в плоскости печати, не ломая наклон по нормали
           break;
         }
         case "chao": { e.obj.position.y = e.pos.y - 0.8 + Math.abs(Math.sin(t * 3 + e.phase)) * 0.5; e.obj.rotation.y = Math.atan2(px - e.pos.x, pz - e.pos.z); break; }
@@ -6431,18 +6499,47 @@ export class Game {
           // Everyone except night owls goes home after dark until late morning.
           const curfew = isNight && !e.dueling && id !== "shadow" && id !== "rouge" && soc.companion !== id;
           const barks = e.id % 2 === 0 ? genBarks(id) : OVERHEAD_BARKS[id];
+          // RESTORE (обзор): приветствие НАД ГОЛОВОЙ при подходе Соника (с кулдауном).
+          e.greetCd = (e.greetCd ?? 0) - dt;
+          if (!this.dialog && d2 < 90 && (e.greetCd ?? 0) <= 0 && !e.dueling && (e.koTimer ?? 0) <= 0) {
+            const gp = GREETS[id];
+            e.bark = gp[(e.id * 5 + Math.floor(t * 0.21)) % gp.length];
+            e.barkT = 5.5;
+            e.greetCd = 45 + (e.id % 4) * 7;
+          }
           e.barkT = (e.barkT ?? 0) - dt;
           if (e.barkT <= 0 && !e.dueling && (e.koTimer ?? 0) <= 0) {
-            if (curfew || (isNight && sleeper)) {
-              const zz = ["Zzz...", "*yawn* Five more minutes...", "Zzz... chili dogs...", "Mmh... so sleepy...", "Zzz... *snore*"];
-              e.bark = zz[(e.id + Math.floor(t * 0.1)) % zz.length];
-            } else if (isNight && (id === "shadow" || id === "rouge")) {
-              const owl = ["The night suits me.", "Best hours of the day.", "Stars are out. Good.", "Night patrol continues.", "The moon keeps quiet company."];
-              e.bark = owl[(e.id + Math.floor(t * 0.1)) % owl.length];
-            } else {
-              e.bark = barks[Math.floor(t * 0.12 + e.id) % barks.length];
+            // RESTORE (обзор): пауза 3–7 c между репликами — не сплошной поток.
+            e.barkPause = (e.barkPause ?? (2.5 + (e.id % 4))) - dt;
+            if (e.barkPause <= 0) {
+              e.barkPause = 3 + ((e.id * 13) % 40) / 10;
+              if (curfew || (isNight && sleeper)) {
+                const zz = ["Zzz...", "*yawn* Five more minutes...", "Zzz... chili dogs...", "Mmh... so sleepy...", "Zzz... *snore*"];
+                e.bark = zz[(e.id + Math.floor(t * 0.1)) % zz.length];
+              } else if (isNight && (id === "shadow" || id === "rouge")) {
+                const owl = ["The night suits me.", "Best hours of the day.", "Stars are out. Good.", "Night patrol continues.", "The moon keeps quiet company."];
+                e.bark = owl[(e.id + Math.floor(t * 0.1)) % owl.length];
+              } else {
+                // Разнообразие: реплики о СОБЫТИЯХ мира + пул фраз + генерённые темы.
+                const ev = soc.worldEvents[0];
+                const roll = (Math.floor(t * 0.13) + e.id) % 10;
+                if (ev && roll < 2) {
+                  const pre: Partial<Record<NPCId, string>> = {
+                    knuckles: "Hmph. Everyone's talking:", rouge: "Hot gossip, sugar:", shadow: "...News travels:",
+                    eggman: "The island whispers:", tails: "Radar log says:", amy: "Did you HEAR?",
+                    vector: "Word on the street:", cream: "Everyone's saying:", big: "Froggy told me:",
+                    blaze: "The wind carried news:", silver: "The future mentioned:", metal: "DATA FEED:",
+                  };
+                  e.bark = `${pre[id] ?? "Heard the news?"} ${ev.length > 64 ? ev.slice(0, 61) + "…" : ev}`;
+                } else if (roll < 5) {
+                  const gp = GREETS[id];
+                  e.bark = gp[(e.id * 3 + Math.floor(t * 0.07)) % gp.length];
+                } else {
+                  e.bark = barks[Math.floor(t * 0.12 + e.id) % barks.length];
+                }
+              }
+              e.barkT = 8 + (e.id % 5);
             }
-            e.barkT = 8 + (e.id % 5);
           }
 
           // 1. Knocked out state after losing a duel
@@ -7177,17 +7274,20 @@ export class Game {
           g.rotation.y += dt * 3;
         });
       } else if (pocket) eg.obj.remove(pocket);
-      // A courier emerald visibly rides along while Eggman ferries it to base.
-      let inTransit = eg.obj.getObjectByName("transitGem");
-      if (soc.inTransitEmerald !== null) {
+      // RESTORE (обзор): Эггман цепляет ЦЕЛУЮ клетку с камнем под Эггмобиль.
+      let inTransit = eg.obj.getObjectByName("transitCage") as THREE.Group | undefined;
+      if (soc.inTransitEmerald !== null && soc.courierUnitId === null) {
         if (!inTransit) {
-          inTransit = M.buildEmerald(EM_COLORS[soc.inTransitEmerald % 7]);
-          inTransit.scale.setScalar(0.7);
-          inTransit.name = "transitGem";
+          inTransit = M.buildCage();
+          inTransit.scale.setScalar(0.62);
+          const gem = M.buildEmerald(EM_COLORS[soc.inTransitEmerald % 7]);
+          gem.scale.setScalar(1.1); gem.position.y = 1.4;
+          inTransit.add(gem);
+          inTransit.name = "transitCage";
           eg.obj.add(inTransit);
         }
-        inTransit.position.set(0, 4.4 + Math.sin(this.playTime * 4) * 0.2, 0);
-        inTransit.rotation.y += dt * 4;
+        inTransit.position.set(0, -2.1 + Math.sin(this.playTime * 3) * 0.15, 0);
+        inTransit.rotation.y += dt * 0.8;
       } else if (inTransit) eg.obj.remove(inTransit);
     }
 
@@ -7213,6 +7313,27 @@ export class Game {
         if (sx < 5 || sx > 95 || sy < 5 || sy > 90) continue;
         const meta = NPC_META[e.npcId!];
         bubbles.push({ id: e.npcId!, name: meta.name, text: e.bark, color: meta.color, x: sx, y: sy });
+      }
+      // RESTORE (обзор): у запечатанного камня — постоянный промпт НАД ним.
+      for (const e of this.ents) {
+        if (e.kind !== "emerald" || !e.alive) continue;
+        if (this.emeraldSealOpen(e.id)) continue;
+        if (e.pos.distanceTo(this.p) > 46) continue;
+        const spec = L.emeralds.find((x) => x.id === e.id);
+        if (!spec) continue;
+        const g4 = this.save.glyphs.filter(Boolean).length;
+        const txt = e.id === 2 ? `🌀 Sealed — awaken ${Math.max(0, 4 - g4)} more glyph stone(s) (Cyloop them!)`
+          : e.id === 5 ? `🌀 Sealed — awaken all 8 glyph stones (${g4}/8)`
+          : spec.cond === "redrings" ? `🔒 Sealed — Red Star Rings ${this.save.redRings.filter(Boolean).length}/10`
+          : spec.cond === "trial_hill" ? "🔒 Sealed — earn a Hill Sprint medal"
+          : spec.cond === "guardian" ? "🔒 Sealed — defeat the Egg Colossus"
+          : "🔒 Sealed";
+        const wp = this.tmpV.set(e.pos.x, e.pos.y + 3.2, e.pos.z);
+        const nd = wp.project(this.camera);
+        if (nd.z > 1 || nd.z < -1) continue;
+        const bx = (nd.x * 0.5 + 0.5) * 100, by = (-nd.y * 0.5 + 0.5) * 100;
+        if (bx < 5 || bx > 95 || by < 5 || by > 90) continue;
+        bubbles.push({ id: ("em" + e.id) as NPCId, name: spec.name, text: txt, color: spec.color, x: bx, y: by });
       }
     }
     h.bubbles = bubbles;
