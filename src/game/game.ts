@@ -1097,15 +1097,20 @@ export class Game {
       // Rally: neighbours answer when a friend is losing OR they are outnumbered.
       const victimStruggling = !!victim && (victim.hp ?? 99) < (victim.maxHp ?? 99);
       if ((attackers > 1 || victimStruggling) && this.frame % 90 === 0) {
+        // RALLY SPAM FIX (restore v17): only announce allies that are NEWLY joining the
+        // defence. The old code re-toasted the full `rallied` list every 90 frames for as
+        // long as the attack lasted, spamming the same notification nonstop.
+        const newDefenders: Ent[] = [];
         for (const ally of rallied) {
           if (soc.defenders.includes(ally.npcId!)) continue;
           soc.defenders.push(ally.npcId!);
+          newDefenders.push(ally);
           ally.visitTarget = new THREE.Vector3(tx, heightAt(tx, tz) + 1, tz);
           ally.visitT = 60;
           ally.bark = `${NPC_META[u.target as NPCId]?.name ?? "A friend"} is under attack — I'm going!`;
           ally.barkT = 9;
         }
-        if (rallied.length) this.toast(`🛡️ ${rallied.map((a) => NPC_META[a.npcId!].name).join(", ")} rallied to defend ${NPC_META[u.target as NPCId]?.name}.`, "#7dffb0", true);
+        if (newDefenders.length) this.toast(`🛡️ ${newDefenders.map((a) => NPC_META[a.npcId!].name).join(", ")} rallied to defend ${NPC_META[u.target as NPCId]?.name}.`, "#7dffb0", true);
       }
       // Anyone standing close enough chips the machine down.
       const nearDefenders = this.ents.filter((e) => e.kind === "npc" && e.npcId !== "eggman" && e.npcId !== "metal" &&
@@ -1732,11 +1737,34 @@ export class Game {
       hasPlane = true;
       return true;
     });
-    // The Tornado always lives on Tails' runway — real or the spot reserved for it.
     const runway = this.save.social.structures.find((s) => s.kind === "workshop" && s.owner === "tails");
-    if (!hasPlane) {
-      const x = (runway?.x ?? 300) + 3, z = (runway?.z ?? 0) + 26;
-      this.save.social.structures.push({ id: this.save.social.structSeq++, kind: "tornado", owner: "tails", x, y: heightAt(x, z), z, hp: STRUCTURES.tornado.hp, built: true, tier: 1 });
+    // TORNADO FIX (restore v17). The old code auto-spawned a Tornado structure on every
+    // load, even at tornadoLevel 0, with a world-fixed fallback spot (303, 26) — next to a
+    // loop-de-loop. That both parked the plane far from the workshop forever (the spot was
+    // saved) and created a catch-22: Tails only assembles the plane when NO tornado
+    // structure exists, so the auto-spawned ghost blocked him and tornadoLevel stayed 0 —
+    // the plane refused boarding with "build the Tornado first".
+    if (this.save.social.tornadoLevel < 1) {
+      // Level 0 means the plane was never really built: remove any ghost airframe so
+      // Tails' own construction routine can actually run.
+      if (hasPlane) this.save.social.structures = this.save.social.structures.filter((s) => s.kind !== "tornado");
+      hasPlane = false;
+    } else if (!hasPlane) {
+      // A legitimately built plane is missing its structure (older save): recreate it on
+      // the runway apron. If the workshop is gone too, restart the build pipeline cleanly.
+      if (runway) {
+        const x = runway.x + 3, z = runway.z + 26;
+        this.save.social.structures.push({ id: this.save.social.structSeq++, kind: "tornado", owner: "tails", x, y: heightAt(x, z), z, hp: STRUCTURES.tornado.hp, built: true, tier: 1 });
+      } else {
+        this.save.social.tornadoLevel = 0;
+      }
+    } else if (runway) {
+      // Migration for saves broken by the old fallback: a plane parked far from the
+      // workshop (e.g. at the loop) is towed back onto the runway apron.
+      const plane = this.save.social.structures.find((s) => s.kind === "tornado");
+      if (plane && Math.hypot(plane.x - runway.x, plane.z - runway.z) > 40) {
+        plane.x = runway.x + 3; plane.z = runway.z + 26; plane.y = heightAt(plane.x, plane.z);
+      }
     }
     for (const s of this.save.social.structures) {
       if (!STRUCTURES[s.kind as keyof typeof STRUCTURES]) continue;
@@ -4784,7 +4812,15 @@ export class Game {
         case "B": this.spawnFlicky(npc.pos.clone()); this.spawnFlicky(this.p.clone()); break;
         case "$": { const st = 25; this.addRings(st); rel.affinity -= 14; this.toast(`🤏 Pickpocketed ${st} rings!`, "#ffd23a"); break; }
         case "c": { soc.companion = soc.companion === id ? null : id; this.toast(soc.companion ? `🏃 ${NPC_META[id].name} joined you!` : `${NPC_META[id].name} stays here.`, "#7dffb0"); break; }
-        case "tp": { const home = npc.home ?? npc.pos; this.p.copy(home).add(new THREE.Vector3(3, 1, 3)); this.vel.set(0, 0, 0); this.prevP.copy(this.p); break; }
+        case "tp": {
+          // Safe teleport: route through warpTo (safeStand + ground snap) instead of a raw
+          // position copy. The raw copy (unchanged since v3) could drop Sonic inside a
+          // building collider or under the terrain, which tripped the out-of-bounds check
+          // and triggered respawn() — i.e. death penalties + waking up at Tails' workshop.
+          const home = npc.home ?? npc.pos;
+          this.warpTo(home.x + 3, home.z + 3);
+          break;
+        }
         case "W": { const a = this.playTime % 6.28; const d = 120; this.p.x += Math.cos(a) * d; this.p.z += Math.sin(a) * d; this.p.y = groundAt(this.p.x, this.p.z, 400, true).h + 1; this.vel.set(0, 0, 0); this.prevP.copy(this.p); audio.play("dashring"); break; }
         case "T": soc.knucklesTrickedTimer = 45; soc.rel.knuckles.tricked++; addWorldEvent(soc, `Sonic tricked Knuckles again (${soc.rel.knuckles.tricked}x)!`); break;
         case "M": this.legacyAction("marry_amy"); return;
