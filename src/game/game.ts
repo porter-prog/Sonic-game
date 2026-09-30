@@ -2531,8 +2531,17 @@ export class Game {
       else if (holderEm !== undefined) this.eggmanWalk = { x: this.p.x, z: this.p.z, t: 45 };
       else if (confident && army >= 4) {
         // Confident enough to fan out: a robot actively sweeps for sights.
+        // RESTORE v17 (deep audit v11→v12): the sweep used to TELEPORT the robot
+        // ±45u (visible unit teleports). It now receives a patrol ORDER and walks.
         const bot = soc.units[Math.floor(this.playTime / 30) % Math.max(1, soc.units.length)];
-        if (bot) { bot.x += (Math.random() - 0.5) * 90; bot.z += (Math.random() - 0.5) * 90; this.eggmanWalk = null; }
+        if (bot && !soc.orders.some((o) => o.unitId === bot.id)) {
+          soc.orders.push({
+            id: soc.unitSeq++, kind: "patrol", unitId: bot.id,
+            x: clamp(bot.x + (Math.random() - 0.5) * 180, -950, 950),
+            z: clamp(bot.z + (Math.random() - 0.5) * 180, -950, 950), target: bot.target,
+          });
+        }
+        this.eggmanWalk = null;
       }
       if (this.eggmanWalk) {
         egg.bark = desperate ? "Rebuild fast... I need those emeralds to climb back!" : "OHOHO! With this army, I'll scout the whole island!";
@@ -2547,19 +2556,32 @@ export class Game {
     this.eggmanWalk.t -= dt;
     const closeToTarget = Math.hypot(egg.pos.x - this.eggmanWalk.x, egg.pos.z - this.eggmanWalk.z) < 16;
     if (closeToTarget && soc.emeraldSightings.length) {
-      // He is at a recorded sighting: attempt the seize, guarded by whoever holds it.
+      // RESTORE v17 (deep audit v11→v12): the old block forgot FREE ground emeralds
+      // entirely (walked up and discarded the intel) and burned the sighting even
+      // when it only just STARTED the duel for it. Now: free gem → courier pickup
+      // (seals/guards respected); duel started → intel kept for the follow-up visit.
       const target = soc.emeraldSightings[0];
-      const holder = soc.carriedEmeralds.includes(target.emerald) ? null : Object.entries(soc.npcEmeralds).find(([, o]) => o !== undefined) && Object.keys(soc.npcEmeralds).includes(String(target.emerald));
-      if (!holder && soc.carriedEmeralds.includes(target.emerald)) {
-        // Sonic is holding it — he must catch Sonic, which the duel system already handles.
+      const heldBySonic = soc.carriedEmeralds.includes(target.emerald);
+      const holderNpc = soc.npcEmeralds[String(target.emerald)] as NPCId | undefined;
+      const freeEnt = this.ents.find((e) => e.kind === "emerald" && e.alive && e.id === target.emerald);
+      if (heldBySonic) {
         if (Math.hypot(egg.pos.x - this.p.x, egg.pos.z - this.p.z) < 12 && !egg.dueling) this.startNpcDuel(egg);
-      } else if (holder) {
-        const owner = soc.npcEmeralds[String(target.emerald)];
-        const npc = this.ents.find((e) => e.npcId === owner);
-        if (npc && npc.pos.distanceTo(egg.pos) < 14 && !npc.dueling && (npc.koTimer ?? 0) <= 0) this.startNpcDuel(npc);
-        if (npc && (npc.koTimer ?? 0) > 0) this.eggmanSeizeEmerald(target.emerald, String(target.emerald), owner);
+        else soc.emeraldSightings.shift(); // Sonic moved on — intel is stale
+      } else if (holderNpc) {
+        const npc = this.ents.find((e) => e.npcId === holderNpc);
+        if (npc && (npc.koTimer ?? 0) > 0) this.eggmanSeizeEmerald(target.emerald, String(target.emerald), holderNpc);
+        else if (npc && npc.pos.distanceTo(egg.pos) < 14 && !npc.dueling) this.startNpcDuel(npc); // keep the sighting
+        else soc.emeraldSightings.shift();
+      } else if (freeEnt && freeEnt.pos.distanceTo(egg.pos) < 16 &&
+        !this.emeraldGuards(freeEnt.id) && !this.puzzleLocked(freeEnt.id) && this.emeraldUnlocked(freeEnt.id)) {
+        freeEnt.alive = false; freeEnt.obj.visible = false;
+        egg.bark = "OHOHO! Finders keepers, hedgehog!"; egg.barkT = 10;
+        this.notice(`🥚 Eggman grabbed the free ${L.emeralds.find((s) => s.id === freeEnt.id)?.name ?? "emerald"} himself!`, "#ff5a45");
+        addWorldEvent(soc, "Eggman personally recovered a Chaos Emerald in the field.");
+        this.seizeResult(freeEnt.id);
+      } else {
+        soc.emeraldSightings.shift(); // sealed, guarded or gone — stale intel
       }
-      soc.emeraldSightings.shift();
       this.eggmanWalk = null;
       return;
     }
@@ -6655,6 +6677,10 @@ export class Game {
         const n = this.save.glyphs.filter(Boolean).length;
         audio.play("emerald");
         this.toast(`Glyph Stone awakened! ${n}/8`, "#66ffe0", true);
+        // RESTORE v17 (deep audit v11→v12): v12 dropped the 8/8 reward announcement —
+        // the faster boost regen still existed, players just were never told.
+        if (n === 4) this.toast("Four glyphs! The Yellow Emerald's seal is broken.", "#66ffe0", true);
+        if (n === 8) this.toast("All glyphs awakened! Boost refills faster & the Purple Emerald's seal breaks.", "#66ffe0", true);
         this.spawnSpill(e.pos.clone().setY(e.pos.y + 4), 30, false);
         this.score += 2000; hits++;
         this.refreshCages();
@@ -6829,6 +6855,18 @@ export class Game {
     }
     h.bubbles = bubbles;
     h.worldComms = this.activeComms;
+    // RESTORE v17 (deep audit v11→v12): v12 deleted this block, so the on-screen
+    // quest tracker (HUD renders h.quest) has been INVISIBLE ever since — quests
+    // still ran, players just never saw the objective panel.
+    if (soc.quest) {
+      const q = questById(soc.quest.id);
+      const st = q?.steps[soc.quest.step];
+      h.quest = q ? {
+        title: q.title, obj: st?.desc ?? "Report back to the quest giver!",
+        step: Math.min(soc.quest.step + 1, q.steps.length), total: q.steps.length,
+        giver: NPC_META[q.giver].name, color: NPC_META[q.giver].color,
+      } : null;
+    } else h.quest = null;
     h.feed = this.worldFeed.slice();
     h.companionName = soc.companion ? `${NPC_META[soc.companion].name} (${getDynamicTitle(soc.companion, soc)})` : null;
     h.faction = soc.faction;
