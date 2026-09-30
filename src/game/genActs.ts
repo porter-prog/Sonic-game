@@ -237,85 +237,20 @@ export function genAsk(id: NPCId): Act[] {
 }
 
 const REQUESTS: [string, string, string][] = [
-  ["Ask for spare rings", "r+25", "💰"],
-  ["Ask for a big ring loan", "r+60 a-6", "💰"],
-  ["Ask them to top off your boost", "b", "⚡"],
-  ["Ask for a speed-shoe tune-up", "sp", "👟"],
-  ["Ask for a protective charm", "sh", "🛡️"],
-  ["Ask for a battle blessing", "iv", "⭐"],
-  ["Ask for a healing breather", "h", "💚"],
-  ["Ask them to share a snack", "d+1 h", "🌭"],
+  // Курировано (сессия 22): только УНИКАЛЬНЫЕ механики-трюки; раздачи колец/щитов
+  // удалены — они дублировали рукописное snap-меню с гейтами отношений.
   ["Ask them to launch you skyward", "L q", "🚀"],
-  ["Ask for a ground-shaking demo", "q s+300", "💥"],
-  ["Ask them to scare off badniks", "B s+500", "🐦"],
-  ["Ask them to run with you", "c", "🏃"],
-  ["Ask for an escort to their home turf", "tp", "🧭"],
+  ["Ask them to hit you into the sky (for fun)", "P", "💫"],
   ["Ask for a leap-of-faith throw", "W", "🌀"],
   ["Ask them to slow the world down", "Z", "⏱️"],
   ["Ask to camp until nightfall", "N", "🌙"],
-  ["Ask for trick coaching", "s+600 b", "🎪"],
-  ["Ask them to pace your sprint", "sp s+200", "🏁"],
-  ["Ask for the local gossip", "a+4 s+100", "🗞️"],
-  ["Ask for a secret stash tip", "r+45 s+300", "🗺️"],
+  ["Ask for an escort to their home turf", "tp", "🧭"],
   ["Ask for a friendly spar", "F", "⚔️"],
-  ["Ask them to hit you into the sky (for fun)", "P", "💫"],
-  ["Trade 20 rings for a favor token", "r-20 a+12", "🎟️"],
-  ["Ask them to cheer your name", "b a+6", "📣"],
+  ["Ask for a ground-shaking demo", "q s+300", "💥"],
 ];
 export function genRequests(id: NPCId): Act[] {
   const v = VOICE[id];
   return REQUESTS.map(([label, eff, icon], i) => [`${icon} ${label}`, v.req[i % v.req.length], eff]);
-}
-
-const DARES: [string, string, string][] = [
-  ["Dare them to race you on the spot", "sp b s+500", "🏁"],
-  ["Dare yourself to take their best hit", "P", "💥"],
-  ["Dare them to shout at the sky", "q s+200", "📢"],
-  ["Dare a 10-second staring contest", "a+8 s+150", "👀"],
-  ["Dare them to dance right now", "B s+300 a+6", "💃"],
-  ["Dare a rock-paper-scissors showdown", "r+15 s+100", "✊"],
-  ["Dare them to say something nice about Eggman", "a+4 s+200", "🥚"],
-  ["Dare a whisper-only conversation", "a+6", "🤫"],
-  ["Dare them to trade catchphrases", "a+8 s+250", "💬"],
-  ["Dare a duel, right here, right now", "F", "⚔️"],
-];
-export function genDares(id: NPCId): Act[] {
-  const v = VOICE[id];
-  return DARES.map(([label, eff, icon], i) => [
-    `${icon} ${label}`,
-    i % 2 === 0 ? "You're on. Ready?" : "Hmm... you're serious?",
-    "",
-    [
-      ["Do it!", v.dareY, eff],
-      ["Double the stakes!", v.dareY + " ...Twice!", eff + " s+400 a+4"],
-      ["Chicken out", v.dareN, "a-4"],
-    ],
-  ]);
-}
-
-const STORIES: [string, string, string, string][] = [
-  ["The Day the Loop Broke", "The east loop jammed mid-run — someone was still inside it.", "Upside down, mid-air, holding a chili dog. Didn't drop it.", "The lesson? Commit to the loop. Here's your souvenir."],
-  ["The Great Badnik Uprising", "A hundred badniks marched on the plaza at dawn.", "Halfway through, their leader ran out of battery. Awkward.", "We kept the battery as a trophy. Take a share of the salvage."],
-  ["The Vanishing Chao", "One Chao went missing during the storm week.", "Turns out it nested inside a spring. Boing. Every. Night.", "It still bounces in its sleep. Here's what it collected."],
-  ["The Emerald That Blinked", "The Master Emerald blinked out for a full second once.", "Knuckles didn't sleep for a week straight after.", "It was a passing cloud. Don't tell him. Take this."],
-  ["The Fastest Storm", "A storm rolled in faster than the coastal express rail.", "We raced it. The storm cheated with a tailwind.", "Officially: a draw. Unofficially, we won. Reward's yours."],
-  ["The Midnight Grind", "Someone grinds the sky rail every midnight. No one knows who.", "I waited up there once. Heard the rail sing. Saw nobody.", "The rail still hums that tune. Listen next time. Here."],
-  ["The Two-Ring Problem", "Two rings landed in the exact same spot once.", "They spun in sync for three whole days. Physicists cried.", "One of them is this one. Now it's yours."],
-  ["The Colossus Sneezed", "The Egg Colossus sneezed during a fight once.", "The shockwave launched a motobug into the lake. Big caught it.", "It's his best fishing story now. Split the pot."],
-  ["The Sunflower Secret", "The plaza sunflowers all turned east one morning.", "They were tracking a red star ring stuck on a windmill blade.", "Flowers find treasure. Remember that. Your cut."],
-  ["The Quiet Day", "One day, nothing happened. Nothing at all.", "Everyone panicked. Eggman filed a complaint about it.", "Turns out peace is suspicious here. Enjoy the souvenir."],
-];
-export function genStories(id: NPCId): Act[] {
-  const v = VOICE[id];
-  return STORIES.map(([title, p1, p2, p3], i) => [
-    `📖 Story: ${title}`,
-    `${v.story[i % v.story.length]} ${p1}`,
-    "a+2",
-    [[
-      "Keep listening…", p2, "a+2",
-      [["Hear the ending", `${p3}`, "r+20 s+300 a+4"]],
-    ]],
-  ]);
 }
 
 const COMPLIMENTS: string[] = [
@@ -372,58 +307,20 @@ export function genInsults(id: NPCId): Act[] {
 }
 
 // ---------------- HOT TAKES & DEBATES (each char holds fixed stances) ----------------
-const DEBATES: string[] = [
-  "Boost is better than spin dash",
-  "Grinding beats gliding, always",
-  "Chili dogs are a breakfast food",
-  "The loop-de-loop is the peak of engineering",
-  "Water running is basically cheating",
-  "Homing attacks take no skill",
-  "Night time is the best time to run",
-  "The Master Emerald is prettier than all seven Chaos Emeralds",
-  "Badniks deserve a little sympathy",
-  "Tricks are just showing off",
-  "The pier is the best view on the island",
-  "Rings taste like victory",
-  "Every hero needs a rival",
-  "Eggman would win with a better haircut",
-  "The Chao secretly run this island",
-  "Slow walks are underrated",
-  "Storms make the best running weather",
-  "The towers should have elevators",
-  "Fishing is a sport",
-  "The sunflowers are watching us",
-];
-export function genDebates(id: NPCId): Act[] {
-  const v = VOICE[id];
-  const ci = ALL_NPCS.indexOf(id);
-  return DEBATES.map((st, i) => {
-    const agree = (ci + i) % 2 === 0;
-    const stance = agree ? "Obviously true. " : "Complete nonsense. ";
-    return [
-      `🗣️ Debate: "${st}"`,
-      stance + (agree ? v.yes[i % v.yes.length] : v.no[i % v.no.length]),
-      "",
-      [
-        ["Take their side", agree ? v.yes[(i + 1) % v.yes.length] : v.no[(i + 1) % v.no.length], "a+5 s+100"],
-        ["Argue the opposite", agree ? v.no[(i + 2) % v.no.length] : v.yes[(i + 2) % v.yes.length], "a-5 s+150"],
-        ["Bet 10 rings you can change their mind", agree ? "Ha! Never. Pay up." : "...Fine. You make a good point. Ugh.", agree ? "r-10 a+2" : "r+20 a+4"],
-      ],
-    ] as Act;
-  });
-}
-
-// ---------------- CATEGORY ROOT BUILDER ----------------
+// =====================================================================
+// ЗАКЛАД НА БУДУЩЕЕ (решение владельца, сессия 22): категории «Истории»,
+// «Дебаты» и «Игры/подначки» УДАЛЕНЫ как шаблонный филлер. Возвращать — только
+// как ПОЛНОСТЬЮ уникальные многоэтапные деревья диалогов (ступени, ветвления,
+// последствия). Оставленные Вопросы/Комплименты/Оскорбления — кандидаты на
+// доработку: уникальные реакции, механики, старты квестов.
+// =====================================================================
 const rootCache = new Map<NPCId, Act[]>();
 export function genCategories(id: NPCId): Act[] {
   let c = rootCache.get(id);
   if (c) return c;
   c = [
-    ["⚡ Requests & favors…", "What do you need? Pick one.", "", genRequests(id)],
     ["💬 Ask about someone or something…", "Sure — who or what?", "", genAsk(id)],
-    ["🎲 Dares & games…", "Feeling bold today, huh?", "", genDares(id)],
-    ["📖 Story time…", "Sit down, this one's good.", "", genStories(id)],
-    ["🗣️ Hot takes & debates…", "Careful — I have OPINIONS.", "", genDebates(id)],
+    ["⚡ Favors & stunts…", "What do you need? Pick one.", "", genRequests(id)],
     ["😊 Compliments…", "Oh? Go on then.", "", genCompliments(id)],
     ["💢 Insults (at your own risk)…", "...Choose your words carefully.", "", genInsults(id)],
   ];
