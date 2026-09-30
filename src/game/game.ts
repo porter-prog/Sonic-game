@@ -1648,6 +1648,34 @@ export class Game {
     this.vel.copy(this.facing).multiplyScalar(f.speed);
     this.grounded = false;
     this.rig.root.visible = false;
+    // RESTORE v17 (audit step 7): air-mail COMPLETION never existed in any version —
+    // DELIVER: started a job and CANCELDELIVERY refunded it, but flying over the
+    // recipient did nothing, so deliveries piled up forever and the "Air Courier"
+    // achievement was unreachable. Fly low over the recipient (or their house) to drop.
+    const mail = this.save.social.delivery;
+    if (mail) {
+      const soc = this.save.social;
+      const home = this.structs.find((st) => st.s.kind === "house" && st.s.owner === mail.target);
+      const npc = this.ents.find((e) => e.npcId === mail.target);
+      const spots: { x: number; z: number }[] = [];
+      if (home) spots.push({ x: home.s.x, z: home.s.z });
+      if (npc) spots.push({ x: npc.pos.x, z: npc.pos.z });
+      const overSpot = spots.some((s2) => Math.hypot(craft.position.x - s2.x, craft.position.z - s2.z) < 22);
+      if (overSpot && craft.position.y - ground < 26) {
+        this.takeItem(mail.cargo as ItemId, 1);
+        soc.delivery = null;
+        soc.deliveriesDone++;
+        const rel = soc.rel[mail.target];
+        if (rel) { rel.affinity = clamp(rel.affinity + 10, -100, 100); rel.mood = Math.min(3, (rel.mood ?? 0) + 1); }
+        if (npc) { npc.bark = `My package! Thanks, air-mail Sonic!`; npc.barkT = 10; }
+        this.addRings(25); this.score += 1200;
+        this.burst(craft.position.x, craft.position.y - 2, craft.position.z, 26, "#ffd23a", 12);
+        audio.play("emerald");
+        this.notice(`📦 Air-mail delivered to ${NPC_META[mail.target].name}! (${soc.deliveriesDone} total)`, "#7dffb0");
+        addWorldEvent(soc, `Sonic air-dropped a package to ${NPC_META[mail.target].name}.`);
+        this.persist();
+      }
+    }
     this.bombCooldown = Math.max(0, this.bombCooldown - dt);
     if (this.input.pressed.has("special") && this.save.social.tornadoLevel >= 2 && this.bombCooldown <= 0) {
       this.bombCooldown = 1.6;
