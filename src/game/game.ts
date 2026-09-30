@@ -3803,7 +3803,14 @@ export class Game {
         if (soc.reputation < parseInt(t.slice(4), 10)) return { reason: "your reputation is too low", soft: false };
       } else if (t.startsWith("repmax:")) {
         if (soc.reputation > parseInt(t.slice(7), 10)) return { reason: "you're too much of a hero for this", soft: false };
-      } else if (t === "emerald") { if (!this.save.emeralds.some(Boolean)) return { reason: "needs a Chaos Emerald", soft: true }; }
+      } else if (t === "emerald") {
+        // RESTORE v17 (deep audit v4→v5): ownership moved to carried/banked in v11,
+        // but this requirement still read the legacy array — locking options while
+        // Sonic carried a pocketful of emeralds.
+        const soc5 = this.save.social;
+        const owned = soc5.carriedEmeralds.length + (soc5.bankEmeralds?.length ?? 0) + this.save.emeralds.filter(Boolean).length;
+        if (owned === 0) return { reason: "needs a Chaos Emerald", soft: true };
+      }
       else if (t.startsWith("stash:")) {
         const [, item, amount] = t.split(":");
         const stash = soc.homeStashes[String(this.homeVisit)] ?? {};
