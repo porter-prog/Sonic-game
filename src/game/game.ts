@@ -2454,7 +2454,9 @@ export class Game {
       }
       if (npc.dueling || this.dialog) continue;
       const coins = ["silver", "cream", "vector", "tails"];
-      if (coins.includes(owner)) {
+      // RESTORE v17 (v14F port): a character who PROMISED Sonic to bank their emerald
+      // walks it to the shrine like the natural bankers do.
+      if (coins.includes(owner) || soc.bankPledges.includes(owner)) {
         // RESTORE v17 (Б8): walk it to the ORIGINAL plaza shrine and bank it there.
         const bankX = L.shrine[0], bankZ = L.shrine[2];
         const dist = Math.hypot(npc.pos.x - bankX, npc.pos.z - bankZ);
@@ -2465,6 +2467,7 @@ export class Game {
         } else {
           delete soc.npcEmeralds[emStr];
           if (!soc.bankEmeralds.includes(emId)) soc.bankEmeralds.push(emId);
+          soc.bankPledges = soc.bankPledges.filter((pl) => pl !== owner);
           this.shrineEms[emId].visible = true;
           this.notice(`💠 ${NPC_META[owner as NPCId].name} banked the ${L.emeralds.find((s) => s.id === emId)?.name} at Emerald Plaza.`, "#9fd8ff");
           addWorldEvent(soc, `${NPC_META[owner as NPCId].name} delivered a Chaos Emerald to the plaza.`);
@@ -3933,6 +3936,28 @@ export class Game {
         villain ? "Are you SERIOUS? Hand it over before you change your mind!" : "You'd trust me with one of those?",
         "", giveActs]);
     }
+    // RESTORE v17 (ported from v14F, deep audit): the SOCIAL way to get an emerald
+    // back from its holder — ask (persuade), ask them to bank it, or buy it from
+    // Rouge. Before this, the only recourse was beating them unconscious.
+    const heldByThem = Object.entries(soc.npcEmeralds).filter(([, o]) => o === id).map(([k]) => Number(k));
+    if (heldByThem.length && id !== "eggman" && id !== "metal") {
+      const emId = heldByThem[0];
+      const emName = L.emeralds.find((x) => x.id === emId)?.name ?? `Emerald #${emId + 1}`;
+      const kids: Act[] = [];
+      const giveLine = id === "amy" ? "For my blue hero? Always! Here, Sonic!"
+        : id === "shadow" ? "...Very well. Do not disappoint me."
+        : id === "knuckles" ? "Hmph. You'll guard it better than a thief would."
+        : id === "rouge" ? "Sweet-talking me out of a JEWEL? ...Fine, you win~"
+        : "Of course, Sonic — you'll use it better than me.";
+      kids.push([`"I need the ${emName} to stop Eggman."`, giveLine, `PERSUADE:${id === "shadow" ? 45 : id === "rouge" ? 55 : 25} CHARGEM:take a+6`]);
+      kids.push([`Ask ${NPC_META[id].name} to bank it at the plaza shrine`,
+        id === "rouge" ? "Locking MY find in a public shrine? ...Ugh, fine. For you." : "Good idea — I'll walk it over to Tails' shrine right now!",
+        `PERSUADE:${id === "rouge" ? 40 : 10} CHARGEM:bank a+4`]);
+      if (id === "rouge") kids.push([`Buy it outright (150 rings)`, "Business is business, sugar. Pleasure doing trades~", "i-rings:150 CHARGEM:take a+10", undefined, "item:rings:150"]);
+      kids.push(["Never mind — keep it", id === "rouge" ? "Wise. It's in good hands~" : "I'll keep it safe, promise.", "a+1"]);
+      root.push([`💎 About the ${emName} you're holding…`,
+        id === "rouge" ? "This beauty? Finders keepers, sugar~" : `The ${emName}? What about it?`, "", kids]);
+    }
     // RESTORE v17 (Б8): banking goes through the ORIGINAL plaza shrine — no pedestal builds.
     const workshop = this.structs.find((st) => st.s.kind === "workshop" && st.s.owner === "tails");
     const atBank = id === "tails" && (Math.hypot(L.shrine[0] - this.p.x, L.shrine[2] - this.p.z) < 20 ||
@@ -4166,7 +4191,7 @@ export class Game {
     // Gags & pranks (launches, punches into orbit, vandalism).
     if (t(/(?:^|\s)(?:P|L|PRANK:\S*)(?=\s|$)/)) return { kind: "gag", tag: "Gag", color: "#fff27a" };
     // Big mechanical super actions: construction, empire ops, emerald ops, faction moves.
-    if (t(/(?:^|\s)(?:BUILD[A-Z]*:?\S*|DESTROY:?\S*|ROB|TRUCE|REVERT|STEALMETAL|UNMETAL|TORNADO\S*|FLY\S*|BOMB|GIVEGEM:\S*|PROMISE:?\S*|FULFIL\S*|BANKEM|TAKEEM|EVACUATE|FESTIVAL|FIREWALL|FORESEE|FORTIFY|FREEZEUNITS|HACKUNIT|HEISTPARTS|INTERCEPT|INVESTIGATE|JAMMINES|PLEAD|RALLY|RECALL|SABOTAGE|SALVAGE|SCORCH|SHELTER|TOWTANK|WARPUNIT|DRONES|CHAOREPAIR|CANCELDELIVERY|BOUNTY|EGG[A-Z]+\S*|ORDER:\S*|PATROL:\S*|PACT:\S*|CONTRACT:\S*|EGGJOB:\S*|CONTEST:\S*|DELIVER:\S*|CALLNPC:\S*|SPY:\S*|PERSUADE:\S*|G|T|W|M|D|S|H|E|X|R|C)(?=\s|$)/))
+    if (t(/(?:^|\s)(?:BUILD[A-Z]*:?\S*|DESTROY:?\S*|ROB|TRUCE|REVERT|STEALMETAL|UNMETAL|TORNADO\S*|FLY\S*|BOMB|GIVEGEM:\S*|PROMISE:?\S*|FULFIL\S*|BANKEM|TAKEEM|EVACUATE|FESTIVAL|FIREWALL|FORESEE|FORTIFY|FREEZEUNITS|HACKUNIT|HEISTPARTS|INTERCEPT|INVESTIGATE|JAMMINES|PLEAD|RALLY|RECALL|SABOTAGE|SALVAGE|SCORCH|SHELTER|TOWTANK|WARPUNIT|DRONES|CHAOREPAIR|CANCELDELIVERY|BOUNTY|EGG[A-Z]+\S*|ORDER:\S*|PATROL:\S*|PACT:\S*|CONTRACT:\S*|EGGJOB:\S*|CONTEST:\S*|DELIVER:\S*|CALLNPC:\S*|CHARGEM:\S*|SPY:\S*|PERSUADE:\S*|G|T|W|M|D|S|H|E|X|R|C)(?=\s|$)/))
       return { kind: "super", tag: "Super action", color: "#ff9a3a" };
     if (eff.includes("@")) return { kind: "story", tag: "Story", color: "#ff9ad0" };
     // Paying / handing something over (items, rings, debt, emeralds).
@@ -4568,6 +4593,29 @@ export class Game {
         if (!t) { this.toast("No hostile structures left standing.", "#ccc"); continue; }
         this.damageStructure(t, 9999, true);
         this.score += 2000;
+        continue;
+      }
+      if (tk.startsWith("CHARGEM:")) {
+        // RESTORE v17 (ported from v14F): the social way to reclaim a held emerald.
+        const mode = tk.slice(8);
+        const entry = Object.entries(soc.npcEmeralds).find(([, o]) => o === id);
+        if (!entry) { this.persuadeFailed = `${NPC_META[id].name} isn't holding a Chaos Emerald`; return; }
+        const emId = Number(entry[0]);
+        const emName = L.emeralds.find((x) => x.id === emId)?.name ?? `Emerald #${emId + 1}`;
+        if (mode === "take") {
+          delete soc.npcEmeralds[entry[0]];
+          if (!soc.carriedEmeralds.includes(emId)) soc.carriedEmeralds.push(emId);
+          this.burst(npc.pos.x, npc.pos.y + 2.5, npc.pos.z, 30, EM_COLORS[emId % 7], 10);
+          audio.play("emerald");
+          this.notice(`💠 ${NPC_META[id].name} handed you the ${emName}!`, "#7dffb0");
+          addWorldEvent(soc, `${NPC_META[id].name} entrusted a Chaos Emerald to Sonic.`);
+        } else {
+          if (!soc.bankPledges.includes(id)) soc.bankPledges.push(id);
+          npc.bark = `Taking the ${emName} to the plaza shrine right now!`;
+          npc.barkT = 10;
+          this.notice(`🏛️ ${NPC_META[id].name} is walking the ${emName} to the shrine.`, "#8fe8ff");
+        }
+        this.persist();
         continue;
       }
       if (tk.startsWith("GIVECHAOS:")) {

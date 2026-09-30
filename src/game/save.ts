@@ -128,6 +128,7 @@ export function loadSave(): SaveData {
         workshopGarrison: s.social?.workshopGarrison ?? 0, bankEmeralds: s.social?.bankEmeralds ?? [], inTransitEmerald: s.social?.inTransitEmerald ?? null, courierUnitId: s.social?.courierUnitId ?? null,
         npcRings: { ...d.social.npcRings, ...(s.social?.npcRings ?? {}) },
         baseProduction: s.social?.baseProduction ?? {}, factoryProduction: s.social?.factoryProduction ?? {},
+        bankPledges: s.social?.bankPledges ?? [],
       },
     };
   } catch { return d; }

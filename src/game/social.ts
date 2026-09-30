@@ -120,6 +120,7 @@ export interface SocialSave {
   inTransitEmerald: number | null; // an emerald a courier is carrying to the Egg base
   courierUnitId: number | null;    // the unit visibly carrying it
   npcRings: Record<NPCId, number>;
+  bankPledges: string[];        // NPCs who promised to walk their emerald to the shrine
   baseProduction: Record<string, number>;
   factoryProduction: Record<string, number>;
 }
@@ -232,6 +233,7 @@ export function defaultSocial(): SocialSave {
       metal: 0, big: 18, blaze: 25, silver: 22, vector: 12, cream: 35,
     },
     baseProduction: {},
+    bankPledges: [],
     factoryProduction: {},
   };
 }
