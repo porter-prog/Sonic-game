@@ -748,10 +748,27 @@ export class Game {
     if (!soc.eggmanHasMaster && power >= 22 && soc.masterEmerald === "altar") {
       const knux = this.ents.find((e) => e.npcId === "knuckles");
       if (knux && (knux.koTimer ?? 0) > 0) {
-        soc.masterEmerald = "eggman"; soc.eggmanHasMaster = true; this.masterGemObj.visible = false;
-        this.notice("💎 Eggman seized the Master Emerald after Knuckles fell — industry ×6!", "#ff5a45");
-        soc.rel.knuckles.mood = -3; soc.rel.rouge.mood = -3;
-        addWorldEvent(soc, "Eggman stole the Master Emerald after overpowering its guardian.");
+        // RESTORE v17 (deep audit v12→v13): the steal used to be REMOTE and instant —
+        // Knuckles KO'd anywhere (even by Sonic in a friendly duel) teleported the
+        // Master Emerald to Eggman. Now somebody must actually BE at the altar:
+        // Eggman himself or a unit within 24u; otherwise a machine races there
+        // (visible, interceptable) while the guardian is down.
+        const ax = L.masterAltar[0], az = L.masterAltar[2];
+        const eggEnt = this.ents.find((e) => e.npcId === "eggman");
+        const presence = (eggEnt && Math.hypot(eggEnt.pos.x - ax, eggEnt.pos.z - az) < 24) ||
+          soc.units.some((u) => Math.hypot(u.x - ax, u.z - az) < 24);
+        if (presence) {
+          soc.masterEmerald = "eggman"; soc.eggmanHasMaster = true; this.masterGemObj.visible = false;
+          this.notice("💎 Eggman seized the Master Emerald from the unguarded altar — industry ×6!", "#ff5a45");
+          soc.rel.knuckles.mood = -3; soc.rel.rouge.mood = -3;
+          addWorldEvent(soc, "Eggman stole the Master Emerald after overpowering its guardian.");
+        } else if (!soc.orders.some((o) => o.kind === "hunt" && Math.hypot(o.x - ax, o.z - az) < 10)) {
+          const free = soc.units.find((u) => !soc.orders.some((o) => o.unitId === u.id));
+          if (free) {
+            soc.orders.push({ id: soc.unitSeq++, kind: "hunt", unitId: free.id, x: ax, z: az, target: free.target });
+            this.notice("🥚 Knuckles is down — an Egg machine is racing to the unguarded altar!", "#ff5a45");
+          }
+        }
       } else if (knux && !soc.units.some((u) => u.target === "knuckles")) {
         // RESTORE v17 (Б3): a guardian hunt is squad work — send up to 2 units, not one.
         const frees = soc.units.filter((u) => !soc.orders.some((o) => o.unitId === u.id) && !u.target).slice(0, 2);
@@ -1101,6 +1118,17 @@ export class Game {
           obj.add(gem);
           this.notice(`🏛️ ${def.name} snatched emerald #${emId + 1} off the unshielded plaza shrine!`, "#ff4040");
           addWorldEvent(soc, "An Egg unit robbed the plaza shrine while its workshop shield was down.");
+        } else if (soc.masterEmerald === "altar" && !soc.eggmanHasMaster &&
+          Math.hypot(u.x - L.masterAltar[0], u.z - L.masterAltar[2]) < 14 &&
+          (this.ents.find((e) => e.npcId === "knuckles")?.koTimer ?? 0) > 0) {
+          // RESTORE v17 (deep audit v12→v13): the machine sent to the unguarded altar
+          // completes the Master Emerald theft ON ARRIVAL (no more remote teleport).
+          soc.masterEmerald = "eggman"; soc.eggmanHasMaster = true; this.masterGemObj.visible = false;
+          soc.rel.knuckles.mood = -3; soc.rel.rouge.mood = -3;
+          soc.orders = soc.orders.filter((o) => o.unitId !== u.id);
+          this.notice("💎 An Egg machine hauled the Master Emerald off the unguarded altar — industry ×6!", "#ff5a45");
+          addWorldEvent(soc, "Eggman stole the Master Emerald after overpowering its guardian.");
+          audio.play("boss"); this.camShake = 0.6;
         } else soc.orders = soc.orders.filter((o) => o.unitId !== u.id);
       }
 
