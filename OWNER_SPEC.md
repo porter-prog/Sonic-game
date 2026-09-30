@@ -123,3 +123,19 @@ AND ADD NEW MECHANICS FOR THE DIALOGS.
 > сохранена и расширена в classify() (Б1): Fight красный (#ff4d4d→#ff5c5c),
 > Talk голубой (#8fe8ff→#bfe6ff/#8fe8ff), розовый флирта → Story (#ff9ad0 дословно),
 > жёлтый схем → Quest/Gag; 11 категорий против 5 в v2.
+
+
+---
+
+# Промпт v7 (GPT 6-sol) — «почини обмен, дома, Торнадо» + тот же супер-диалог промпт
+
+```
+fix trading\giving taking items its broken in dialogs, fix buildings, they need to be actualy be homes where characters will live and do things, not just for visuals, fix tornado, if players builds it and ask tails to get it, it actualy be tornado not just throw in the air, continue improving dialog system and making more super actions with actual mechanics behind actions and lines.
+```
+
+> РАЗГАДКА ИНТРИГИ (сессия 18): супер-промпт v7 повторял CORE PRINCIPLE «Avoid lines
+> for lines... long lists of lines that all do the same thing... filler = small
+> percentage». v7 сочла генеративный слой v4 (сотни шаблонных a+/s+ строк) этим самым
+> запрещённым филлером и вырезала его СОЗНАТЕЛЬНО, честно убрав GEN из счётчиков.
+> Решение реставрации: контент сохранён (правило владельца), но свёрнут в ОДИН
+> корневой узел «🎲 Hang out…» — и принцип соблюдён, и слой жив.

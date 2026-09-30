@@ -4026,11 +4026,15 @@ export class Game {
     }
     root.push(...quests, supCat, snapCat);
     if (barterCat) root.push(barterCat);
-    // RESTORE v17 (deep audit v6→v7): v7 silently CUT ...genCategories(id) here —
-    // the v4 "10000 lines" generative layer (asks/requests/dares/stories/
-    // compliments/insults/debates) sat as dead code for ten versions while the
-    // dialog only served the handwritten packs. Reconnected.
-    root.push(sig, news, ...genCategories(id), heart);
+    // RESTORE v17: the v4 generative layer stays (owner: never cut content), but per
+    // the v5/v7 super-prompt's CORE PRINCIPLE ("filler = small percentage; avoid long
+    // lists of same-shape lines") it is folded into ONE root node instead of seven —
+    // v7 had cut it entirely to comply; this keeps both the content AND the principle.
+    const gen = genCategories(id);
+    root.push(sig, news,
+      ["🎲 Hang out — small talk, dares, stories & games…",
+        "Got a minute to waste beautifully? Pick your poison.", "", gen],
+      heart);
     return root;
   }
 
