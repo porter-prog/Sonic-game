@@ -255,9 +255,9 @@ export function HUD({ game }: { game: Game }) {
         <div className="mt-1 text-xs font-bold opacity-80">BOOST [SHIFT]</div>
       </div>
 
-      {/* First-time tutorial */}
-      {game.save.stats.playTime < 75 && !h.dialog && (
-        <div className="absolute bottom-6 left-6 w-72 rounded-xl bg-black/45 p-3 text-xs leading-relaxed" style={{ opacity: Math.min(1, (75 - game.save.stats.playTime) / 5) }}>
+      {/* First-time tutorial: shorter, sits ABOVE the inventory panel and hides while it is open */}
+      {game.save.stats.playTime < 35 && !h.dialog && !game.inventoryOpen && (
+        <div className="absolute bottom-32 left-6 w-72 rounded-xl bg-black/45 p-3 text-xs leading-relaxed" style={{ opacity: Math.min(1, (35 - game.save.stats.playTime) / 5) }}>
           <div className="mb-1 font-black text-yellow-300">WELCOME TO EMERALD PLAINS!</div>
           <div><b>WASD</b> run • <b>Mouse</b> camera (click to lock)</div>
           <div><b>Space</b> jump, again for double jump / <b>homing</b></div>

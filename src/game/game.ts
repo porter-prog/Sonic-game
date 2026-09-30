@@ -1665,6 +1665,7 @@ export class Game {
   private saveT = 0;
   private fpsAcc = 0; private fpsN = 0;
   private hintCd = 0;
+  private emeraldHintT = 0; // transient "bank your emerald" prompt timer (was permanent)
   onPauseRequest: (() => void) | null = null;
   private tmpV = new THREE.Vector3(); private tmpV2 = new THREE.Vector3(); private tmpQ = new THREE.Quaternion(); private tmpM = new THREE.Matrix4();
 
@@ -2151,6 +2152,7 @@ export class Game {
   private timers(dt: number) {
     this.controlLock -= dt; this.invuln -= dt; this.detachCd -= dt; this.hintCd -= dt;
     this.homeCooldown = Math.max(0, this.homeCooldown - dt);
+    if (this.emeraldHintT > 0) this.emeraldHintT -= dt;
     if (this.shoes > 0) this.shoes -= dt;
     if (this.invinc > 0) this.invinc -= dt;
     if (this.timeSlowT > 0) this.timeSlowT -= dt;
@@ -3257,6 +3259,7 @@ export class Game {
         const formerGuard = gid ? this.ents.find((n) => n.npcId === gid) : undefined;
         if (formerGuard) { formerGuard.visitTarget = null; formerGuard.visitT = 0; formerGuard.bark = "The emerald chose you. My watch is over."; formerGuard.barkT = 7; }
         const held = soc.carriedEmeralds.length;
+        this.emeraldHintT = 8; // show the "bank it" hint briefly instead of forever
         audio.play("emerald"); this.toast(`${e.name} picked up! (${held} carried — +${held * 4}% boost regen)`, EM_COLORS[e.id], true);
         this.burst(e.pos.x, e.pos.y, e.pos.z, 50, EM_COLORS[e.id], 14);
         this.camShake = 0.4; this.score += 5000;
@@ -3394,7 +3397,12 @@ export class Game {
           this.homeVisit = house.s.id;
           this.toast(`Entered ${NPC_META[house.s.owner as NPCId]?.name ?? "someone"}'s home. Talk, rest or use the stash.`, "#7dffb0");
           const owner = this.ents.find((e) => e.npcId === house.s.owner);
-          if (owner) this.openDialog(owner, `Come in! Make yourself at home. The bed and stash are yours to use.`);
+          if (owner) {
+            // Owner present → a real conversation. Owner away → interact with the HOUSE
+            // itself (call them home, rest, stash) instead of a ghostly remote chat.
+            if (owner.pos.distanceTo(this.p) < 16) this.openDialog(owner, `Come in! Make yourself at home. The bed and stash are yours to use.`);
+            else this.openBuildingDialog(house, owner, `🏠 ${NPC_META[house.s.owner as NPCId]?.name}'s home — nobody's here right now.`);
+          }
         }
         this.vel.set(0, 0, 0);
         this.homeCooldown = 0.8;
@@ -3411,13 +3419,27 @@ export class Game {
         } else {
           this.p.set(hangar.s.x, hangar.s.y + 0.7, hangar.s.z - 1);
           this.homeVisit = hangar.s.id;
-          this.toast("🔧 Inside Tails' workshop — workbench, blueprint board, and the vault.", "#8fe8ff");
+          this.toast("🔧 Inside Tails' workshop — workbench, blueprint board, couch.", "#8fe8ff");
           const tails = this.ents.find((e) => e.npcId === "tails");
-          if (tails) { tails.visitTarget = new THREE.Vector3(hangar.s.x + 2, hangar.s.y + 1, hangar.s.z + 2); tails.visitT = 40; this.openDialog(tails, "Welcome into my shop, Sonic! Grab a stool — want to bank emeralds or build something?"); }
+          // Owner request: the workshop menu is about the BUILDING (bank/hide emeralds,
+          // call Tails, tinker), not a copy of Tails' whole conversation.
+          if (tails) this.openBuildingDialog(hangar, tails, "🔧 Tails' Workshop — half-built gadgets hum on every shelf.");
         }
         this.vel.set(0, 0, 0);
         this.homeCooldown = 0.8;
         return;
+      }
+      // Eggman's installations can be messed with from outside.
+      const eggSt = this.structs.find((st) => st.s.owner === "eggman" &&
+        ["base", "factory", "mine", "turret"].includes(st.s.kind) &&
+        Math.hypot(st.s.x - this.p.x, st.s.z - this.p.z) < (STRUCTURES[st.s.kind as keyof typeof STRUCTURES].w / 2 + 6));
+      if (eggSt) {
+        const egg = this.ents.find((e) => e.npcId === "eggman");
+        if (egg) {
+          this.openBuildingDialog(eggSt, egg, `🥚 ${STRUCTURES[eggSt.s.kind as keyof typeof STRUCTURES].name} — alarms hum behind the plating.`);
+          this.homeCooldown = 0.8;
+          return;
+        }
       }
       const currentHome = this.structs.find((st) => st.s.id === this.homeVisit);
       if (currentHome && Math.hypot(currentHome.s.x - this.p.x, currentHome.s.z - this.p.z) < 9) {
@@ -3525,6 +3547,7 @@ export class Game {
 
   setDialogTab(tab: string) {
     if (!this.dialog || !["talk", "ops", "eggman"].includes(tab)) return;
+    if (this.buildingMenu) return; // building menus have no conversation tabs
     if (tab === "eggman" && this.dialog.npc.npcId !== "eggman") return;
     this.dialogTab = tab as "talk" | "ops" | "eggman";
     this.dlgPath = [];
@@ -3707,6 +3730,24 @@ export class Game {
       : ["🌟 Super actions…", furious ? "Not a chance while I'm this angry." : "Nothing worth doing right now.", "", [["Never mind", "Fair.", "a+1"]]];
 
     const root: Act[] = [];
+    // Owner request: when Sonic carries Chaos Emeralds, offering one is among the FIRST
+    // lines with ANY character (each character can hold/carry/trade them already).
+    if (soc.carriedEmeralds.length) {
+      const villain = id === "eggman" || id === "metal";
+      const giveActs: Act[] = soc.carriedEmeralds.map((emId) => {
+        const emName = L.emeralds.find((x) => x.id === emId)?.name ?? `Emerald #${emId + 1}`;
+        const line = id === "eggman" ? "OHOHO! A donation to the Empire! You DO love me!"
+          : id === "metal" ? "…RESOURCE ACCEPTED. GRATITUDE SUBROUTINE: ACTIVE."
+          : id === "knuckles" ? "I guard gems for a living. This one's safe with me."
+          : id === "rouge" ? "Ooh, for me? I promise to only MOSTLY keep it~"
+          : "I'll guard it with my life, Sonic.";
+        return [`💠 Give the ${emName}`, line, `GIVECHAOS:${emId}`] as Act;
+      });
+      giveActs.push(["Keep them", "Smart. They're safer with you anyway.", "a+1"]);
+      root.push([`💠 Hand over a Chaos Emerald (${soc.carriedEmeralds.length} carried)…`,
+        villain ? "Are you SERIOUS? Hand it over before you change your mind!" : "You'd trust me with one of those?",
+        "", giveActs]);
+    }
     const workshop = this.structs.find((st) => st.s.kind === "workshop" && st.s.owner === "tails");
     const pedestal = this.structs.find((st) => st.s.kind === "vault");
     const atBank = id === "tails" && ((pedestal && Math.hypot(pedestal.s.x - this.p.x, pedestal.s.z - this.p.z) < 18) ||
@@ -3757,9 +3798,62 @@ export class Game {
     return root;
   }
 
+  // ---- Building interaction menus (owner request): [E] at a structure talks ABOUT the
+  // building. Each kind gets its own actions instead of a copy of the owner's dialogue.
+  buildingMenu = false;
+  private buildingRef: number | null = null;
+
+  openBuildingDialog(st: { s: Structure }, ownerEnt: Ent, line: string) {
+    this.buildingRef = st.s.id;
+    this.openDialog(ownerEnt, line, undefined, this.buildingActs(st));
+  }
+
+  private buildingActs(st: { s: Structure }): Act[] {
+    const soc = this.save.social;
+    const s = st.s;
+    const out: Act[] = [];
+    const ownerId = s.owner as NPCId;
+    const ownerEnt = this.ents.find((e) => e.npcId === ownerId);
+    const ownerFar = !ownerEnt || ownerEnt.pos.distanceTo(this.p) > 16;
+    if (s.kind === "workshop") {
+      const pedestal = this.structs.find((x) => x.s.kind === "vault");
+      if (soc.carriedEmeralds.length) {
+        if (pedestal) out.push([`💠 Place ${soc.carriedEmeralds.length} emerald(s) on the pedestal`, "Set them in the bowl — the workshop keeps the shield up over them.", "BANKEM !"]);
+        else out.push([`🛋️ Hide ${soc.carriedEmeralds.length} emerald(s) under the couch`, "The first place Eggman checks is NEVER the couch.", "BANKEM !"]);
+      }
+      if ((soc.bankEmeralds?.length ?? 0) > 0 && soc.carriedEmeralds.length < 7)
+        out.push([`🔐 Take the stored emeralds (${soc.bankEmeralds.length})`, "Right where you left them.", "TAKEEM !"]);
+      if (ownerFar) out.push(["📣 Call Tails over to the workshop", "On my way, Sonic! Don't touch the blue wires!", "CALLNPC:tails"]);
+      out.push(["🔧 Tinker at the workbench (scrounge a spare part)", "Careful with the solder... hey, that one's still good!", "i+parts:1"]);
+      out.push(["📋 Read the blueprint board", "Runway upgrades, Tornado mods, and a doodle of Eggman with a mustache twice the size.", "a+1"]);
+    } else if (s.kind === "house") {
+      const meta = NPC_META[ownerId];
+      if (ownerFar) out.push([`📣 Call ${meta?.name ?? "the owner"} home`, "Heading home! Put the kettle on!", `CALLNPC:${ownerId}`]);
+      out.push(["🛏️ Rest in the bed", "The world can wait a minute.", "HOME:rest"]);
+      const stash = soc.homeStashes[String(s.id)] ?? {};
+      const stashChoices: Act[] = [];
+      for (const item of ["parts", "gem", "chilidog", "chaosdrive", "emeraldshard", "tool"] as ItemId[]) {
+        if (this.itemCount(item) > 0) stashChoices.push([`📥 Store ${ITEMS[item].name}`, "Safe in the chest.", `STORE:${item}:1`, undefined, `item:${item}:1`]);
+        if ((stash[item] ?? 0) > 0) stashChoices.push([`📤 Take ${ITEMS[item].name} (${stash[item]} stored)`, "Right where you left it.", `WITHDRAW:${item}:1`, undefined, `stash:${item}:1`]);
+      }
+      stashChoices.push(["📦 Check the chest", Object.keys(stash).length ? Object.entries(stash).map(([k, n]) => `${n} ${ITEMS[k as ItemId]?.name ?? k}`).join(", ") : "It's empty.", "a+1"]);
+      out.push(["📦 Use the shared stash…", "Nothing goes missing under this roof.", "", stashChoices]);
+      out.push(["🧰 Repair the house (2 spare parts)", "Hold that beam steady!", "HOME:repair", undefined, "item:parts:2"]);
+      out.push(["🌸 Leave a flower on the table", "They'll smile when they see it.", "i-flower:1 HOME:decorate", undefined, "item:flower:1"]);
+    } else {
+      // Eggman installation: base / factory / mine / turret.
+      const def = STRUCTURES[s.kind as keyof typeof STRUCTURES];
+      out.push([`📣 Bang on the hull — demand Eggman show himself`, "WHO DARES pound on Imperial property?! ...Oh. YOU.", "CALLNPC:eggman"]);
+      out.push([`🎨 Spray-paint a hedgehog on the ${def.name}`, "The badniks will scrub for HOURS.", "PRANK:eggman"]);
+      out.push(["👂 Eavesdrop on the badnik chatter", "Blips, boops, and production gossip.", `SPY:${s.id}`]);
+    }
+    return out;
+  }
+
   // Walk the freshly-built root down the remembered label path so lists never go stale.
   private rebuildLevel(id: NPCId) {
-    let lvl = this.rootLevel(id);
+    const bst = this.buildingMenu && this.buildingRef !== null ? this.structs.find((x) => x.s.id === this.buildingRef) : undefined;
+    let lvl = bst ? this.buildingActs(bst) : this.rootLevel(id);
     const stack: { level: Act[]; page: number }[] = [];
     for (const label of this.dlgPath) {
       const hit = lvl.find((a) => a[0] === label && a[3]?.length);
@@ -3851,7 +3945,7 @@ export class Game {
     function aff(r: { affinity: number }) { return r.affinity; }
   }
 
-  openDialog(npc: Ent, customLine?: string, sonicReply?: string) {
+  openDialog(npc: Ent, customLine?: string, sonicReply?: string, actsOverride?: Act[]) {
     const id = npc.npcId!;
     const soc = this.save.social;
     const rel = soc.rel[id];
@@ -3863,7 +3957,12 @@ export class Game {
     if ((rel.debt ?? 0) > 0) rel.affinity = clamp(rel.affinity - 2, -100, 100);
     this.dialogTab = "talk";
     this.dlgPath = [];
-    this.dlgLevel = this.rootLevel(id);
+    // Building interactions pass their own compact action set instead of the full
+    // character conversation (owner request: a house/workshop menu is NOT a copy of the
+    // owner's dialogue — it is about THIS building).
+    this.buildingMenu = !!actsOverride;
+    if (!actsOverride) this.buildingRef = null;
+    this.dlgLevel = actsOverride ?? this.rootLevel(id);
     this.dlgPage = 0;
     this.dlgDepth = 0;
     this.dlgStack = [];
@@ -3942,7 +4041,7 @@ export class Game {
         seen: soc.seen.length, total: TOTAL_LINES,
         mood: moodLabel(rel.mood), debt: rel.debt ?? 0, path: [...this.dlgPath],
         tab: this.dialogTab,
-        tabs: [
+        tabs: this.buildingMenu ? [] : [
           { id: "talk", label: "💬 Talk / Stories", color: "#8fe8ff" },
           { id: "ops", label: "⚔ Raid / Rob / Destroy", color: "#ff9a3a" },
           ...(id === "eggman" ? [{ id: "eggman", label: "🥚 Egg Empire", color: "#ff5750" }] : []),
@@ -4277,6 +4376,48 @@ export class Game {
         if (!t) { this.toast("No hostile structures left standing.", "#ccc"); continue; }
         this.damageStructure(t, 9999, true);
         this.score += 2000;
+        continue;
+      }
+      if (tk.startsWith("GIVECHAOS:")) {
+        // Owner request: any carried Chaos Emerald can be entrusted to ANY character.
+        const emId = Number(tk.slice(10));
+        const to = this.dialog?.npc?.npcId;
+        const idx = soc.carriedEmeralds.indexOf(emId);
+        if (idx < 0 || !to) { this.toast("You're not carrying that emerald.", "#ff8080"); continue; }
+        soc.carriedEmeralds.splice(idx, 1);
+        soc.npcEmeralds[String(emId)] = to;
+        const emName = L.emeralds.find((x) => x.id === emId)?.name ?? "Chaos Emerald";
+        soc.rel[to].affinity = clamp(soc.rel[to].affinity + (to === "eggman" || to === "metal" ? 6 : 12), -100, 100);
+        this.notice(`💠 Entrusted the ${emName} to ${NPC_META[to].name}.`, "#9fd8ff");
+        addWorldEvent(soc, `Sonic entrusted the ${emName} to ${NPC_META[to].name}.`);
+        audio.play("emerald"); this.persist();
+        continue;
+      }
+      if (tk.startsWith("CALLNPC:")) {
+        const who = tk.slice(8) as NPCId;
+        const ent = this.ents.find((e) => e.npcId === who);
+        if (!ent) continue;
+        ent.visitTarget = new THREE.Vector3(this.p.x + 2, this.p.y, this.p.z + 2);
+        ent.visitT = 90;
+        ent.bark = who === "eggman" ? "WHO DARES pound on my property?!" : "Coming, Sonic!";
+        ent.barkT = 8;
+        this.notice(`📣 ${NPC_META[who]?.name ?? who} is on the way.`, "#8fe8ff");
+        continue;
+      }
+      if (tk.startsWith("PRANK:")) {
+        const who = tk.slice(6) as NPCId;
+        const rel2 = soc.rel[who];
+        if (rel2) { rel2.affinity = clamp(rel2.affinity - 8, -100, 100); rel2.mood = Math.max(-3, (rel2.mood ?? 0) - 1); }
+        this.score += 500;
+        this.notice(`🎨 Vandalized! ${NPC_META[who]?.name ?? who} won't like this.`, "#ff9a6a");
+        addWorldEvent(soc, `Sonic defaced ${NPC_META[who]?.name ?? who}'s property.`);
+        audio.play("hit"); this.persist();
+        continue;
+      }
+      if (tk.startsWith("SPY:")) {
+        const sid = Number(tk.slice(4));
+        const st2 = soc.structures.find((x) => x.id === sid);
+        if (st2) this.notice(`👂 ${STRUCTURES[st2.kind as keyof typeof STRUCTURES].name}: Tier ${st2.tier ?? 1}, HP ${Math.round(st2.hp)}. Eggman stock: ${soc.eggmanParts} parts, ${soc.eggmanCores} cores.`, "#c9a06a");
         continue;
       }
       if (tk.startsWith("GIVEGEM:")) {
@@ -6407,6 +6548,12 @@ export class Game {
       const hangarDoor = this.structs.find((st) => st.s.kind === "workshop" &&
         Math.abs(st.s.x - this.p.x) < 5 && Math.abs(st.s.z + STRUCTURES.workshop.d / 2 - this.p.z) < 6);
       if (hangarDoor && !prompt) prompt = this.homeVisit === hangarDoor.s.id ? "🔧 [E] Leave the workshop" : "🔧 [E] Step inside Tails' workshop";
+      if (!prompt) {
+        const eggNear = this.structs.find((st) => st.s.owner === "eggman" &&
+          ["base", "factory", "mine", "turret"].includes(st.s.kind) &&
+          Math.hypot(st.s.x - this.p.x, st.s.z - this.p.z) < (STRUCTURES[st.s.kind as keyof typeof STRUCTURES].w / 2 + 6));
+        if (eggNear) prompt = `🥚 [E] Mess with the ${STRUCTURES[eggNear.s.kind as keyof typeof STRUCTURES].name}`;
+      }
       const pedestal = this.structs.find((st) => st.s.kind === "vault" && Math.hypot(st.s.x - this.p.x, st.s.z - this.p.z) < 12);
       if (pedestal && !prompt) {
         const held = this.save.social.carriedEmeralds.length, banked = this.save.social.bankEmeralds?.length ?? 0;
@@ -6426,7 +6573,7 @@ export class Game {
         else if (e.kind === "glyph" && !this.save.glyphs[e.id]) prompt = "Hold [F] and run a circle around the Glyph Stone to awaken it";
       }
       if (!prompt && this.charging) prompt = `Spin Dash charge ${Math.round(this.spinCharge * 100)}%`;
-      if (!prompt && this.save.social.carriedEmeralds.length) prompt = `💠 Holding ${this.save.social.carriedEmeralds.length} Chaos Emerald(s) — bank them with Tails [E]`;
+      if (!prompt && this.emeraldHintT > 0 && this.save.social.carriedEmeralds.length) prompt = `💠 Holding ${this.save.social.carriedEmeralds.length} Chaos Emerald(s) — bank them with Tails [E]`;
     }
     this.hud.prompt = prompt;
   }
