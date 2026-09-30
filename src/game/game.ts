@@ -1468,6 +1468,13 @@ export class Game {
         this.notice("🏭 Eggman moved out of his villa into the base permanently.", "#ff8a65");
         continue;
       }
+      // RESTORE v17 (Б5): the hangar's arch roof lifts away while Sonic is inside,
+      // exactly like house roofs — previously the workshop's second roof shell was
+      // never toggled and just z-fought with the first one.
+      if (st.s.kind === "workshop") {
+        const roof = st.obj.getObjectByName("cutawayRoof");
+        if (roof) roof.visible = this.homeVisit !== st.s.id;
+      }
       if (st.s.kind === "house") {
         const roof = st.obj.getObjectByName("cutawayRoof");
         if (roof) roof.visible = this.homeVisit !== st.s.id;

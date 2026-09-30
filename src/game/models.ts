@@ -605,15 +605,19 @@ export function buildStructureModel(kind: string, tier = 1, ownerColor = "#4a6ac
   };
 
   if (kind === "workshop") {
-    // T1: unmistakable aircraft hangar with curved shell and orange sliding door.
+    // RESTORE v17 (Б5): the hangar was ALWAYS holey — the front facade around the
+    // sliding door simply did not exist, and TWO identical roof shells z-fought.
+    // Rebuilt shell: floor ±9.5, walls to y7, front piers + lintel framing the door,
+    // ONE arch roof (capped half-discs seal both gable ends).
     add(new THREE.BoxGeometry(19, 0.5, 17), concrete, 0, 0.25, 0);
-    add(new THREE.BoxGeometry(19, 7, 0.7), mat("#d6dde3"), 0, 3.5, -8.2);
+    add(new THREE.BoxGeometry(19, 7, 0.7), mat("#d6dde3"), 0, 3.5, -8.15);
     for (const side of [-1, 1]) add(new THREE.BoxGeometry(0.7, 7, 17), mat("#c2cad3"), side * 9.2, 3.5, 0);
-    const roof = add(new THREE.CylinderGeometry(9.5, 9.5, 17, 12, 1, false, 0, Math.PI), mat("#a9b4c2"), 0, 6.8, 0);
-    roof.rotation.z = Math.PI / 2; roof.rotation.y = Math.PI / 2;
+    // Front facade: piers each side of the door (x 6.25..9.5) and a lintel above it.
+    for (const side of [-1, 1]) add(new THREE.BoxGeometry(3.25, 7, 0.7), mat("#d6dde3"), side * 7.875, 3.5, 8.15);
+    add(new THREE.BoxGeometry(12.5, 1.5, 0.7), mat("#d6dde3"), 0, 6.35, 8.15);
     add(new THREE.BoxGeometry(12.5, 5.4, 0.45), mat(ownerColor), 0, 2.9, 8.2, "hangarDoor");
     for (let i = -2; i <= 2; i++) add(new THREE.BoxGeometry(0.2, 5.1, 0.08), yellow, i * 2.1, 2.9, 8.46);
-    add(new THREE.BoxGeometry(4.6, 1.1, 0.35), mat("#f6a21c"), 0, 7.2, 8.5);
+    add(new THREE.BoxGeometry(4.6, 1.1, 0.35), mat("#f6a21c"), 0, 7.9, 8.35);
     if (tier >= 2) {
       // T2: full runway with centre lights and blast arrows.
       add(new THREE.BoxGeometry(11, 0.18, 56), dark, 0, 0.12, 35);
@@ -647,8 +651,10 @@ export function buildStructureModel(kind: string, tier = 1, ownerColor = "#4a6ac
     add(new THREE.BoxGeometry(3.2, 0.75, 4.5), mat("#7a5c3c"), -6, 0.68, 5.4);
     add(new THREE.BoxGeometry(3, 0.2, 3.8), mat("#4a6ac0"), -6, 1.14, 5.1);
     add(new THREE.CylinderGeometry(0.4, 0.55, 1.2, 6), mat("#8d95a4", { std: true }), 7.5, 0.8, 6);
-    const roofLift = add(new THREE.CylinderGeometry(9.5, 9.5, 17, 12, 1, false, 0, Math.PI), mat("#a9b4c2"), 0, 6.8, 0, "cutawayRoof");
-    roofLift.rotation.z = Math.PI / 2; roofLift.rotation.y = Math.PI / 2;
+    // The ONE arch roof: capped ends double as gables; named so the game can lift
+    // it away (cutaway view) while Sonic is inside the hangar.
+    const roofArch = add(new THREE.CylinderGeometry(9.5, 9.5, 17, 14, 1, false, 0, Math.PI), mat("#a9b4c2"), 0, 6.9, 0, "cutawayRoof");
+    roofArch.rotation.z = Math.PI / 2; roofArch.rotation.y = Math.PI / 2;
     if (tier >= 4) {
       // T4 defence turret protects the whole campus.
       add(new THREE.CylinderGeometry(1.6, 2, 2.4, 8), dark, 12, 1.2, -12);
