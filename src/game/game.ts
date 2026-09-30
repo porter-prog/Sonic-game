@@ -478,6 +478,10 @@ export class Game {
       this.spawnSpill(new THREE.Vector3(st.s.x, st.s.y + 2, st.s.z), 12, false);
       if (def.hostile) {
         const soc = this.save.social;
+        // RESTORE v17 (audit step 4): the "Demolition Day" achievement checks for a
+        // "destroyed the Egg..." raid flag that v5 wrote but later versions dropped.
+        const demoFlag = `destroyed the ${def.name}`;
+        if (!soc.raidFlags.includes(demoFlag)) soc.raidFlags.push(demoFlag);
         // Mines are his income: smashing one hurts far more than a turret.
         const sting = st.s.kind === "mine" ? 16 : st.s.kind === "factory" ? 14 : 7;
         if (st.s.kind === "mine") {

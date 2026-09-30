@@ -54,7 +54,7 @@ export const MISSIONS: Mission[] = [
   { name: "General Contractor", desc: "Have 6 structures standing at once", check: (s) => s.social.structures.length >= 6 },
   { name: "Mach 1 Aviation", desc: "Upgrade the Tornado to Level 1", check: (s) => s.social.tornadoLevel >= 1 },
   { name: "Ace Pilot", desc: "Upgrade the Tornado to Level 3", check: (s) => s.social.tornadoLevel >= 3 },
-  { name: "Demolition Day", desc: "Destroy a hostile Egg structure", check: (s) => s.social.raidFlags.some((f) => f.startsWith("destroyed the Egg")) },
+  { name: "Demolition Day", desc: "Destroy a hostile Egg structure", check: (s) => s.social.raidFlags.some((f) => f.startsWith("destroyed the")) },
   { name: "War Is Hell", desc: "Survive a declared war and broker the truce", check: (s) => s.social.warState === "truce" },
   { name: "Master Thief", desc: "Hold 5 key items at once", check: (s) => Object.keys(s.social.inv).length >= 5 },
   { name: "Wrecking Ball", desc: "Smash an Egg Mine with your own attacks", check: (s) => s.social.raidFlags.some((f) => f.includes("Egg Mine")) },
