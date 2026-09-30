@@ -609,15 +609,25 @@ export function buildStructureModel(kind: string, tier = 1, ownerColor = "#4a6ac
     // sliding door simply did not exist, and TWO identical roof shells z-fought.
     // Rebuilt shell: floor ±9.5, walls to y7, front piers + lintel framing the door,
     // ONE arch roof (capped half-discs seal both gable ends).
-    add(new THREE.BoxGeometry(19, 0.5, 17), concrete, 0, 0.25, 0);
-    add(new THREE.BoxGeometry(19, 7, 0.7), mat("#d6dde3"), 0, 3.5, -8.15);
+    // Raised foundation: terrain is never perfectly flat, so the slab reaches down
+    // 1.5u into the ground and the interior floor sits at +0.9 (grass can't poke
+    // through). A low apron step in front of the gate keeps the doorway walkable.
+    add(new THREE.BoxGeometry(19, 2.4, 17), concrete, 0, -0.375, 0);
+    add(new THREE.BoxGeometry(13.5, 1.05, 2.6), concrete, 0, -0.075, 9.7);
+    // Back wall fits BETWEEN the side walls (no coplanar face overlap = no flicker).
+    add(new THREE.BoxGeometry(17.7, 7, 0.7), mat("#d6dde3"), 0, 3.5, -8.15);
     for (const side of [-1, 1]) add(new THREE.BoxGeometry(0.7, 7, 17), mat("#c2cad3"), side * 9.2, 3.5, 0);
-    // Front facade: piers each side of the door (x 6.25..9.5) and a lintel above it.
-    for (const side of [-1, 1]) add(new THREE.BoxGeometry(3.25, 7, 0.7), mat("#d6dde3"), side * 7.875, 3.5, 8.15);
-    add(new THREE.BoxGeometry(12.5, 1.5, 0.7), mat("#d6dde3"), 0, 6.35, 8.15);
-    add(new THREE.BoxGeometry(12.5, 5.4, 0.45), mat(ownerColor), 0, 2.9, 8.2, "hangarDoor");
-    for (let i = -2; i <= 2; i++) add(new THREE.BoxGeometry(0.2, 5.1, 0.08), yellow, i * 2.1, 2.9, 8.46);
-    add(new THREE.BoxGeometry(4.6, 1.1, 0.35), mat("#f6a21c"), 0, 7.9, 8.35);
+    // Front facade: piers x 6.25..8.85 (side walls own the corners) and a flush lintel.
+    for (const side of [-1, 1]) add(new THREE.BoxGeometry(2.6, 7, 0.7), mat("#d6dde3"), side * 7.55, 3.5, 8.15);
+    add(new THREE.BoxGeometry(12.5, 1.4, 0.7), mat("#d6dde3"), 0, 6.3, 8.15);
+    const hangarDoor = add(new THREE.BoxGeometry(12.5, 5.4, 0.45), mat(ownerColor), 0, 2.9, 8.2, "hangarDoor");
+    // Stripes are CHILDREN of the gate so they roll up together with it.
+    for (let i = -2; i <= 2; i++) {
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.2, 5.1, 0.08), yellow);
+      stripe.position.set(i * 2.1, 0, 0.26);
+      hangarDoor.add(stripe);
+    }
+    add(new THREE.BoxGeometry(4.6, 1.1, 0.35), mat("#f6a21c"), 0, 7.9, 8.9);
     if (tier >= 2) {
       // T2: full runway with centre lights and blast arrows.
       add(new THREE.BoxGeometry(11, 0.18, 56), dark, 0, 0.12, 35);
@@ -639,21 +649,24 @@ export function buildStructureModel(kind: string, tier = 1, ownerColor = "#4a6ac
     }
     // The hangar interior is a walkable workshop: workbench, tool wall, crates,
     // a chalkboard of blueprints and a bed in the back for late-night builds.
-    add(new THREE.BoxGeometry(18.4, 0.4, 16.4), mat("#8a6a44"), 0, 0.35, 0);
-    add(new THREE.BoxGeometry(6, 0.9, 2.4), mat("#936a42"), -3, 0.85, -5.5, "workbench");
-    add(new THREE.BoxGeometry(5.6, 0.16, 2.1), mat("#c9ced6"), -3, 1.36, -5.5);
-    for (let i = 0; i < 4; i++) add(new THREE.IcosahedronGeometry(0.2, 0), mat("#ffd23a"), -5 + i * 1.3, 1.5, -5.5);
-    add(new THREE.BoxGeometry(0.3, 4.5, 9), mat("#3f4652"), -9.1, 2.7, -3.5);
-    for (let i = 0; i < 5; i++) add(new THREE.BoxGeometry(0.24, 0.5, 0.24), mat(i % 2 ? "#d8dee6" : "#ff8f3a"), -8.9, 1.4 + (i % 3) * 1.1, -7 + i * 1.7);
-    for (const [cx, cz] of [[6.5, -5.5], [8, -3], [4, -7]]) add(new THREE.BoxGeometry(1.8, 1.5, 1.8), mat("#7a5c3c"), cx, 0.9, cz);
-    add(new THREE.BoxGeometry(5.5, 2.6, 0.2), mat("#274a2c"), 2.5, 4.4, -7.7, "blueprintBoard");
-    add(new THREE.BoxGeometry(5, 2.1, 0.06), mat("#e9e4cf"), 2.5, 4.4, -7.58);
-    add(new THREE.BoxGeometry(3.2, 0.75, 4.5), mat("#7a5c3c"), -6, 0.68, 5.4);
-    add(new THREE.BoxGeometry(3, 0.2, 3.8), mat("#4a6ac0"), -6, 1.14, 5.1);
-    add(new THREE.CylinderGeometry(0.4, 0.55, 1.2, 6), mat("#8d95a4", { std: true }), 7.5, 0.8, 6);
-    // The ONE arch roof: capped ends double as gables; named so the game can lift
-    // it away (cutaway view) while Sonic is inside the hangar.
-    const roofArch = add(new THREE.CylinderGeometry(9.5, 9.5, 17, 14, 1, false, 0, Math.PI), mat("#a9b4c2"), 0, 6.9, 0, "cutawayRoof");
+    add(new THREE.BoxGeometry(18.4, 0.4, 16.4), mat("#8a6a44"), 0, 0.7, 0);
+    add(new THREE.BoxGeometry(6, 0.9, 2.4), mat("#936a42"), -3, 1.2, -5.5, "workbench");
+    add(new THREE.BoxGeometry(5.6, 0.16, 2.1), mat("#c9ced6"), -3, 1.71, -5.5);
+    for (let i = 0; i < 4; i++) add(new THREE.IcosahedronGeometry(0.2, 0), mat("#ffd23a"), -5 + i * 1.3, 1.85, -5.5);
+    add(new THREE.BoxGeometry(0.3, 4.5, 9), mat("#3f4652"), -9.1, 3.05, -3.5);
+    for (let i = 0; i < 5; i++) add(new THREE.BoxGeometry(0.24, 0.5, 0.24), mat(i % 2 ? "#d8dee6" : "#ff8f3a"), -8.9, 1.75 + (i % 3) * 1.1, -7 + i * 1.7);
+    for (const [cx, cz] of [[6.5, -5.5], [8, -3], [4, -7]]) add(new THREE.BoxGeometry(1.8, 1.5, 1.8), mat("#7a5c3c"), cx, 1.25, cz);
+    add(new THREE.BoxGeometry(5.5, 2.6, 0.2), mat("#274a2c"), 2.5, 4.6, -7.7, "blueprintBoard");
+    add(new THREE.BoxGeometry(5, 2.1, 0.06), mat("#e9e4cf"), 2.5, 4.6, -7.58);
+    add(new THREE.BoxGeometry(3.2, 0.75, 4.5), mat("#7a5c3c"), -6, 1.03, 5.4);
+    add(new THREE.BoxGeometry(3, 0.2, 3.8), mat("#4a6ac0"), -6, 1.49, 5.1);
+    add(new THREE.CylinderGeometry(0.4, 0.55, 1.2, 6), mat("#8d95a4", { std: true }), 7.5, 1.15, 6);
+    // The ONE arch roof: capped ends double as gables. Length 17.4 leaves the caps
+    // 0.2 PROUD of the wall faces (like a roof trim) so no face is coplanar with the
+    // facade — that coplanarity was the "front wall flicker". Dedicated material
+    // (not the shared cache) so the game can fade it while Sonic is inside.
+    const roofArch = add(new THREE.CylinderGeometry(9.5, 9.5, 17.4, 14, 1, false, 0, Math.PI),
+      new THREE.MeshLambertMaterial({ color: "#a9b4c2", flatShading: true }), 0, 6.9, 0, "cutawayRoof");
     roofArch.rotation.z = Math.PI / 2; roofArch.rotation.y = Math.PI / 2;
     if (tier >= 4) {
       // T4 defence turret protects the whole campus.
@@ -812,6 +825,10 @@ export function buildDashPanel() {
   const arrowShape = new THREE.Shape();
   arrowShape.moveTo(0, 1.2); arrowShape.lineTo(1.2, -0.2); arrowShape.lineTo(0.5, -0.2); arrowShape.lineTo(0.5, -1.2); arrowShape.lineTo(-0.5, -1.2); arrowShape.lineTo(-0.5, -0.2); arrowShape.lineTo(-1.2, -0.2); arrowShape.closePath();
   const ag = new THREE.ShapeGeometry(arrowShape);
+  // RESTORE v17 (Г6, bug since v1): the shape's tip points +Y, and rotation.x=-90°
+  // maps +Y onto LOCAL -Z, while the game boosts along +Z (sin/cos of the panel yaw).
+  // Flip the shape 180° so the arrow finally points WHERE THE PANEL PUSHES.
+  ag.rotateZ(Math.PI);
   const a = new THREE.Mesh(ag, new THREE.MeshBasicMaterial({ color: "#ffd400" }));
   a.rotation.x = -Math.PI / 2;
   a.position.y = 0.22;

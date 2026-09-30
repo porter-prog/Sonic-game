@@ -285,8 +285,11 @@ export class Game {
       if (owner === "eggman" && this.save.social.lowProfile && this.ents.some((e) => e.npcId && e.npcId !== "eggman" && e.home && Math.hypot(x - e.home.x, z - e.home.z) < 180)) continue;
       if (this.structs.some((st) => Math.hypot(x - st.s.x, z - st.s.z) < 28)) continue;
       const corner = 7;
-      if (Math.abs(heightAt(x + corner, z + corner) - y) > 5) continue;
-      if (Math.abs(heightAt(x - corner, z - corner) - y) > 5) continue;
+      // RESTORE v17 (Г4): walkable interiors need genuinely flat pads, otherwise the
+      // terrain pokes through the floor. Houses/workshop demand a much flatter site.
+      const tol = kind === "house" || kind === "workshop" ? 2.2 : 5;
+      if (Math.abs(heightAt(x + corner, z + corner) - y) > tol) continue;
+      if (Math.abs(heightAt(x - corner, z - corner) - y) > tol) continue;
       if (heightAt(x, z - corner) < 3 || heightAt(x, z + corner) < 3) continue;
       return { x, y, z };
     }
@@ -360,15 +363,21 @@ export class Game {
     // The hangar is walkable: walls with a wide doorway at the front, plus solid
     // furniture inside so the workbench and cot actually block you.
     if (s.kind === "workshop") {
+      // RESTORE v17 (Г1/Г4): colliders finally match the VISUAL shell (19×17 — the
+      // def used to say 16×14, putting every wall collider 1.5u inside the visible
+      // wall), the doorway gap matches the 12.5-wide gate, and a walk-on floor slab
+      // puts Sonic ON the hangar floor instead of belly-deep in it.
       const w = def.w, d = def.d, h = def.h, t = 0.7;
       const colliders = [
         grid.addBox(s.x - w / 2, s.y - 1, s.z - d / 2, s.x + w / 2, s.y + h, s.z - d / 2 + t),
         grid.addBox(s.x - w / 2, s.y - 1, s.z - d / 2, s.x - w / 2 + t, s.y + h, s.z + d / 2),
         grid.addBox(s.x + w / 2 - t, s.y - 1, s.z - d / 2, s.x + w / 2, s.y + h, s.z + d / 2),
-        grid.addBox(s.x - w / 2, s.y - 1, s.z + d / 2 - t, s.x - 4.2, s.y + h, s.z + d / 2),
-        grid.addBox(s.x + 4.2, s.y - 1, s.z + d / 2 - t, s.x + w / 2, s.y + h, s.z + d / 2),
-        grid.addBox(s.x - 6.2, s.y, s.z - 6.9, s.x + 0.2, s.y + 1.4, s.z - 4.1),   // workbench
-        grid.addBox(s.x - 7.8, s.y, s.z + 3.0, s.x - 4.4, s.y + 1.3, s.z + 7.8),  // cot
+        grid.addBox(s.x - w / 2, s.y - 1, s.z + d / 2 - t, s.x - 6.25, s.y + h, s.z + d / 2),
+        grid.addBox(s.x + 6.25, s.y - 1, s.z + d / 2 - t, s.x + w / 2, s.y + h, s.z + d / 2),
+        grid.addBox(s.x - w / 2, s.y - 1.5, s.z - d / 2, s.x + w / 2, s.y + 0.9, s.z + d / 2), // walk-on floor (+0.9)
+        grid.addBox(s.x - 6.75, s.y - 1, s.z + d / 2, s.x + 6.75, s.y + 0.45, s.z + d / 2 + 2.4), // apron step
+        grid.addBox(s.x - 6.2, s.y, s.z - 6.9, s.x + 0.2, s.y + 2.15, s.z - 4.1),   // workbench
+        grid.addBox(s.x - 7.8, s.y, s.z + 3.0, s.x - 4.4, s.y + 2.0, s.z + 7.8),  // cot
       ];
       this.structs.push({ s, obj: g, colliders });
       return;
@@ -1472,12 +1481,28 @@ export class Game {
         this.notice("🏭 Eggman moved out of his villa into the base permanently.", "#ff8a65");
         continue;
       }
-      // RESTORE v17 (Б5): the hangar's arch roof lifts away while Sonic is inside,
-      // exactly like house roofs — previously the workshop's second roof shell was
-      // never toggled and just z-fought with the first one.
+      // RESTORE v17 (Г3): the hangar roof no longer vanishes — inside, it fades to a
+      // ghost so the ceiling stays visible while the camera can still see Sonic.
+      // The gate slides up automatically when Sonic approaches the doorway.
       if (st.s.kind === "workshop") {
-        const roof = st.obj.getObjectByName("cutawayRoof");
-        if (roof) roof.visible = this.homeVisit !== st.s.id;
+        const roof = st.obj.getObjectByName("cutawayRoof") as THREE.Mesh | undefined;
+        if (roof) {
+          const m = roof.material as THREE.MeshLambertMaterial;
+          const inside = this.homeVisit === st.s.id;
+          const target = inside ? 0.22 : 1;
+          m.opacity = Math.abs(m.opacity - target) < 0.02 ? target : damp(m.opacity, target, 6, dt);
+          m.transparent = m.opacity < 0.999; // fully opaque again -> no alpha-sorting artifacts
+          m.depthWrite = m.opacity > 0.6;
+          roof.visible = true;
+        }
+        const door = st.obj.getObjectByName("hangarDoor") as THREE.Mesh | undefined;
+        if (door) {
+          const doorDist = Math.hypot(this.p.x - st.s.x, this.p.z - (st.s.z + 8.2));
+          const open = doorDist < 11 || this.homeVisit === st.s.id;
+          const sc = damp(door.scale.y, open ? 0.08 : 1, 8, dt);
+          door.scale.y = sc;
+          door.position.y = 5.6 - 2.7 * sc; // roll-up gate: top edge stays at the lintel
+        }
       }
       if (st.s.kind === "house") {
         const roof = st.obj.getObjectByName("cutawayRoof");
@@ -1741,6 +1766,20 @@ export class Game {
 
   constructor(private container: HTMLElement) {
     this.save = loadSave();
+    // QA hook (headless screenshot scripts): teleport Sonic and aim the camera.
+    // Not part of gameplay; harmless if unused.
+    (window as unknown as { __qa?: unknown }).__qa = {
+      game: this,
+      tp: (x: number, z: number, yaw?: number, pitch?: number, dist?: number) => {
+        this.p.set(x, heightAt(x, z) + 2, z);
+        this.vel.set(0, 0, 0);
+        if (yaw !== undefined) this.camYaw = yaw;
+        if (pitch !== undefined) this.camPitch = pitch;
+        if (dist !== undefined) this.camDist = dist;
+      },
+      build: (kind: string, owner: string) => this.buildStructure(kind, owner),
+      structs: () => this.structs.map((st) => ({ kind: st.s.kind, owner: st.s.owner, x: st.s.x, y: st.s.y, z: st.s.z })),
+    };
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -6317,8 +6356,19 @@ export class Game {
             const patrolR = id === "knuckles" ? 2.5 : 5.5;
             const tx = e.home.x + Math.cos(t * 0.35 + e.phase) * patrolR;
             const tz = e.home.z + Math.sin(t * 0.35 + e.phase) * patrolR;
-            e.pos.x = lerp(e.pos.x, tx, dt * 1.5);
-            e.pos.z = lerp(e.pos.z, tz, dt * 1.5);
+            // RESTORE v17 (Г5): the old exponential lerp yanked an NPC home over ANY
+            // distance in ~a second — after every roam trip (added with the roam
+            // mechanic) they visibly "teleported" back. Far away they now WALK at
+            // leg speed; the soft lerp only smooths the last few metres of orbiting.
+            const hdx = tx - e.pos.x, hdz = tz - e.pos.z, hdl = Math.hypot(hdx, hdz);
+            if (hdl > 12) {
+              const sp = meta.speed * 0.55;
+              e.pos.x += (hdx / hdl) * sp * dt;
+              e.pos.z += (hdz / hdl) * sp * dt;
+            } else {
+              e.pos.x = lerp(e.pos.x, tx, dt * 1.5);
+              e.pos.z = lerp(e.pos.z, tz, dt * 1.5);
+            }
           }
           const gy = Math.max(heightAt(e.pos.x, e.pos.z), 0);
           e.pos.y = gy + 1;
@@ -7071,7 +7121,10 @@ export class Game {
       this.camYaw += angleDiff(this.camYaw, ty) * Math.min(1, dt * (0.6 + sp * 0.03));
       this.camPitch = damp(this.camPitch, 0.26, 1.2, dt);
     }
-    const dist = idle ? 14 : 7.5 + clamp(sp, 0, 90) * 0.055 + (this.boosting ? 1.5 : 0);
+    // RESTORE v17 (Г3): indoors the camera has no wall collision, so at full follow
+    // distance it ends up OUTSIDE the building staring at a grey wall. Pull it close
+    // while visiting an interior (house or hangar).
+    const dist = idle ? 14 : this.homeVisit !== null ? 4.6 : 7.5 + clamp(sp, 0, 90) * 0.055 + (this.boosting ? 1.5 : 0);
     this.camDist = damp(this.camDist, dist, 4, dt);
     const tgt = this.tmpV.copy(this.p); tgt.y += 1.7;
     const cp = Math.cos(this.camPitch), spch = Math.sin(this.camPitch);

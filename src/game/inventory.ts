@@ -48,7 +48,7 @@ export interface StructureDef {
 
 export const STRUCTURES: Record<StructureKind, StructureDef> = {
   house:     { kind: "house",     name: "House",           icon: "🏠", hp: 120, w: 12, h: 9,  d: 12, color: "#e8d9b8", roof: "#c04a3a", cost: 40,  parts: 4 },
-  workshop:  { kind: "workshop",  name: "Workshop",        icon: "🔧", hp: 180, w: 16, h: 10, d: 14, color: "#c9c2b0", roof: "#4a6ac0", cost: 60,  parts: 6 },
+  workshop:  { kind: "workshop",  name: "Workshop",        icon: "🔧", hp: 180, w: 19, h: 10, d: 17, color: "#c9c2b0", roof: "#4a6ac0", cost: 60,  parts: 6 },
   base:      { kind: "base",      name: "Egg Base",        icon: "🏭", hp: 300, w: 22, h: 14, d: 20, color: "#8a8f9c", roof: "#d82020", cost: 80,  parts: 8, hostile: true },
   turret:    { kind: "turret",    name: "Egg Turret",      icon: "🔫", hp: 70,  w: 5,  h: 8,  d: 5,  color: "#5a6070", roof: "#ff3030", cost: 35,  parts: 3, hostile: true, mechanic: "shoots" },
   spring:    { kind: "spring",    name: "Mega Spring",     icon: "🟨", hp: 90,  w: 5,  h: 3,  d: 5,  color: "#e8262e", roof: "#ffd400", cost: 25,  parts: 2, mechanic: "launch" },
