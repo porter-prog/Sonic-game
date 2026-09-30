@@ -57,3 +57,27 @@ it was great game, i finished everything in 1 hour, continue working on the game
 
 focus on diferent intecations and different dialogs options, make the world truly real and alive with endless posibilites and mechanics, and diferent small storys, or big ones. make thousands of dialogs lines(don't make lines big, so player don't drown in reading) and hundreds of interactions with each character. Make also other characters react to player actions and desicions, and interact with the world, player or other characters, or react to actions of other characters, or things hapening in the world.
 ```
+
+
+---
+
+# Промпт v3 (Opus high) — «супер-система диалогов одним наскоком» (+ мини-ABSOLUTE-MAXIMUM)
+
+> Комментарий владельца: цель была слишком глобальной (1200+ действий) и не выполнилась.
+> Отдельно: gossip/зональная болтовня «так и не стала тем, чем хотелось» — повторяется
+> слишком быстро и исчезает до того, как успеешь прочитать (взято в работу, сессия 14).
+
+```
+ok it took ahother hour it was great, i like amount of option interaction you can do with character, keep it 9, but here a few problems here fist if text too long you can see full line you pressing, i like the 9 opitons but most of it do't do anything, like flirt roast, gift, it only affect relations that don't do much, also characters barly interact with each other, i like theyr zone chatter, but it gets repeated way too quiqkly and also somtimes it too fast and disapears too quiqk before i can read. We need more actual actions that influence the world, and actualy do something, like tricking knuckles, or hacking metal etc, or even tea party with cream that regen boost, we need HUNDREDS of actions like these for EACH character... AT LEAST 1200 actions for all in total. and thousands more of just simple dialogs... also we don't have actual dialog tree... when knukles says "do you want to get punched into orbit?" we need have options to answer like yes no etc... All dialogs in the game need to have this tree structure...
+
+End goal make game SUPER INTERACTIVE, also add some interactions betwin characters themself (10-20 real actions).
+
+WORLD NEED TO FEEL SUPER REAL... characters shood do they own things (own affairs)...
+(also when sonic dies master emerald shood fall, sonic shoud't respawn with it fix this bug)
+
+CONTINUE WORKING, DON'T STOP UNTIL WE HAVE at least 1200 real actions... And thousands of normal dialog lines.
+
+(also dialog seen counter is broken... make it actualy real counter of uniqe lines...)
+```
+
+Мини-ABSOLUTE-MAXIMUM (v2/v3): «The foundation is now stable. Enter ABSOLUTE-MAXIMUM MODE... generate a large list of ambitious expansion ideas... Add as many meaningful systems... Use the entire available run.»

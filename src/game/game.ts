@@ -167,7 +167,9 @@ export class Game {
   specialCd = 0;
   gossipTimer = 14;
   gossipIdx = 0;
-  gossipSeen = new Set<string>();
+  gossipSeen = new Set<string>();          // (legacy, kept for saves; unused)
+  gossipRecent: { line: string; t: number }[] = [];  // rolling 8-min no-repeat window
+  gossipEventDone = new Set<string>();     // world events already gossiped about
   affairT = 9;
   affairIdx = 0;
   pendingReply: { ent: Ent; text: string; t: number } | null = null;
@@ -2315,18 +2317,52 @@ export class Game {
     this.gossipTimer -= dt;
     if (this.gossipTimer <= 0 && !this.dialog) {
       this.gossipTimer = 26;
-      // never repeat until the whole pool has been shown
-      let g = getWorldGossip(this.save.social, this.gossipIdx++);
-      let guard = 0;
-      while (this.gossipSeen.has(g.lineA) && guard++ < 24) g = getWorldGossip(this.save.social, this.gossipIdx++);
-      if (this.gossipSeen.size > 18) this.gossipSeen.clear();
-      this.gossipSeen.add(g.lineA);
+      // RESTORE v17 (owner: "gossip так и не стал тем, чем хотелось", промпт v3):
+      // 1) every other slot the chatter reacts to a RECENT world event (the log the
+      //    whole game already writes) instead of looping canned lines;
+      // 2) repeats are held off by a rolling 8-minute window, not a tiny reset-set;
+      // 3) display time scales with text length so long exchanges can be read.
+      let g: { a: NPCId; b: NPCId; lineA: string; lineB: string } | null = null;
+      const events = this.save.social.worldEvents;
+      if (this.gossipIdx % 2 === 1 && events.length) {
+        const ev = events.find((e) => !this.gossipEventDone.has(e));
+        if (ev) {
+          this.gossipEventDone.add(ev);
+          if (this.gossipEventDone.size > 24) this.gossipEventDone.clear();
+          const cast: NPCId[] = ["tails", "amy", "knuckles", "vector", "cream", "big", "blaze", "silver", "rouge", "shadow"];
+          const a = cast[this.gossipIdx % cast.length];
+          let b = cast[(this.gossipIdx * 7 + 3) % cast.length];
+          if (b === a) b = cast[(this.gossipIdx * 7 + 4) % cast.length];
+          const openers = [`Did you hear? ${ev}`, `Word around the island: ${ev}`, `Big news — ${ev}`, `So apparently... ${ev}`];
+          const reactions: Partial<Record<NPCId, string>> = {
+            tails: "I know! I logged it on the radar the second it happened.",
+            amy: "EVERYONE is talking about it. I have OPINIONS.",
+            knuckles: "Hmph. As long as nobody touches my Emerald, fine.",
+            vector: "I heard! And somebody's gotta pay the Chaotix to investigate it.",
+            cream: "Oh my! Mister Sonic is always in the middle of everything...",
+            big: "Huh... Froggy told me first, actually.",
+            blaze: "So the rumors were true. Interesting.",
+            silver: "That's EXACTLY how the future said it would go... mostly.",
+            rouge: "Old news, sugar~ I knew before it even happened.",
+            shadow: "...And why should that concern me. (It concerns me.)",
+          };
+          g = { a, b, lineA: openers[this.gossipIdx % openers.length], lineB: reactions[b] ?? "No way. Really?!" };
+        }
+      }
+      if (!g) {
+        // never repeat until the rolling window (8 min) lets a line back in
+        g = getWorldGossip(this.save.social, this.gossipIdx++);
+        let guard = 0;
+        while (this.gossipRecent.some((r) => r.line === g!.lineA) && guard++ < 24) g = getWorldGossip(this.save.social, this.gossipIdx++);
+      } else this.gossipIdx++;
+      this.gossipRecent.push({ line: g.lineA, t: this.playTime });
+      this.gossipRecent = this.gossipRecent.filter((r) => this.playTime - r.t < 480).slice(-40);
       this.activeComms = {
         aName: NPC_META[g.a].name, aColor: NPC_META[g.a].color,
         bName: NPC_META[g.b].name, bColor: NPC_META[g.b].color,
         lineA: g.lineA, lineB: g.lineB,
       };
-      this.activeCommsT = 16;
+      this.activeCommsT = clamp(12 + (g.lineA.length + g.lineB.length) / 12, 16, 30);
     }
     // ---- Autonomous NPC <-> NPC affairs: they visit each other and chat ----
     this.affairT -= dt;
