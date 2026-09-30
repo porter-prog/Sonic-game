@@ -131,7 +131,7 @@ export function buildLayout() {
   L.monitors.push({ p: G(-14, 30), item: "rings" }, { p: G(-18, 26), item: "shield" }, { p: G(14, -10), item: "speed" });
   // tutorial spring platform with green emerald
   box(48, -50, 18, 32, 20, 3, "#d9b27c");
-  spring(G(48, -20), [0, 0.85, -0.53], 50);
+  spring(G(48, -20), [0, 0.85, -0.53], 100); // обзор: дуга колец — сила ×2
   // All seven Chaos Emeralds spawn at fixed-but-randomised land positions each session is identical.
   const spots = emeraldSpots();
   // RESTORE v17 (deep audit v9→v10): v10 randomised the locations (kept — it feeds
@@ -196,7 +196,7 @@ export function buildLayout() {
   ringsOnPath(mRail, 3);
 
   L.redRings.push(G(-330, -650, 2.5), G(310, -670, 2.5));
-  spring(G(-40, -700), [0, 1, 0], 52);
+  spring(G(-40, -700), [0, 1, 0], 100); // обзор: дуга колец — сила ×2
   // north coast secret
   L.redRings.push(G(-150, -900, 2));
 
@@ -243,7 +243,7 @@ export function buildLayout() {
   for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; pillar(ag[0] + Math.cos(a) * 100, ag[2] + Math.sin(a) * 100, 3, 14 + (i % 3) * 6, "#a89a86"); }
   const apTop = pillar(ag[0] + 100, ag[2], 3, 14, "#a89a86");
   L.redRings.push([ag[0] + 100, apTop + 2, ag[2]]);
-  spring(G(ag[0] + 92, ag[2]), [0.12, 1, 0], 55);
+  spring(G(ag[0] + 92, ag[2]), [0.12, 1, 0], 100);
   // Arena springs to reach the Colossus' weak points
   for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI * 2 + 0.4; spring(G(ag[0] + Math.cos(a) * 45, ag[2] + Math.sin(a) * 45), [0, 1, 0], 44); }
   ringCircle(ag[0], ag[2], 70, 24);

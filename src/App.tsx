@@ -144,9 +144,8 @@ export default function App() {
                 {/* RESTORE v17: перенос сейва файлом (между превью/file:// и для баг-репортов) */}
                 <div className="grid grid-cols-2 gap-2">
                   <button onClick={() => {
-                    (game as unknown as { persist?: () => void }).persist?.();
-                    const txt = exportSaveText();
-                    if (!txt) return;
+                    const txt = (game as unknown as { exportSaveNow?: () => string }).exportSaveNow?.() ?? exportSaveText();
+                    if (!txt) { alert("Nothing to export yet — play a bit first."); return; }
                     const blob = new Blob([txt], { type: "application/json" });
                     const a = document.createElement("a");
                     a.href = URL.createObjectURL(blob);

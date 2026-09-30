@@ -445,6 +445,12 @@ export function superTree(id: string, aff: number, ctx: SuperCtx): Act[] {
   if (id === "knuckles" && ctx.war === "war") out.push(["🛡️ Lead a counter-attack on Eggman", "About time! Guardians don't wait for permission!", "TRUCE a+18 s+800 !"]);
   if (id === "tails" && ctx.war === "war") out.push(["🕊️ Negotiate a truce with Eggman", "I'll talk to the Doctor. He owes me a favor... and a wrench.", "TRUCE a+15 s+600"]);
 
+  // ---- SEALS (обзор): Руж ломает, Сильвер ставит ----
+  if (id === "rouge") out.push(["🦇 Crack the nearest emerald seal (safecracker special)",
+    "Locks, seals, hearts — nothing stays shut around me, sugar~", "ROUGEBREAK a+8 rep-4", undefined, R("rel:25", "item:rings:60")]);
+  if (id === "silver") out.push(["⏳ Time-seal the nearest loose emerald",
+    "IT'S NO USE stealing what's locked outside of time!", "SILVERSEAL a+8 rep+4", undefined, R("rel:20")]);
+
   // ---- TIME ----
   // RESTORE (обзор): в откат Сильвера попадают только ЧЕЛОВЕКОЧИТАЕМЫЕ деяния
   // («destroyed/wrecked the …»), а не технические флаги вроде mig:chili.

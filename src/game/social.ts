@@ -95,7 +95,7 @@ export interface SocialSave {
   buildJobs: { owner: NPCId; kind: string; x: number; z: number; progress: number; upgradeId: number | null }[];
   colossusReady: boolean;
   colossusBuilds: number;
-  units: { id: number; kind: string; owner: string; x: number; y: number; z: number; hp: number; target: string; targetStruct: number | null }[];
+  units: { id: number; kind: string; owner: string; x: number; y: number; z: number; hp: number; target: string; targetStruct: number | null; alerted?: boolean }[];
   unitSeq: number;
   defenders: string[];      // characters currently rallied to defend
   raidAlert: string | null; // live headline for an ongoing attack
@@ -123,6 +123,9 @@ export interface SocialSave {
   bankPledges: string[];        // NPCs who promised to walk their emerald to the shrine
   eggmanTactic: "cluster" | "spread" | "remote"; // стратегия размещения построек
   cagedEmeralds: { em: number; x: number; z: number }[]; // полевые клетки роботов с камнями
+  brokenSeals: number[];   // печати, взломанные (Руж/Эггман)
+  extraSeals: number[];    // печати, поставленные Сильвером
+  metalDown: { x: number; z: number } | null; // сломанный Метал ждёт эвакуации
   tacticLosses: number;         // потери зданий при текущей тактике
   baseProduction: Record<string, number>;
   factoryProduction: Record<string, number>;
@@ -239,6 +242,9 @@ export function defaultSocial(): SocialSave {
     bankPledges: [],
     eggmanTactic: "cluster",
     cagedEmeralds: [],
+    brokenSeals: [],
+    extraSeals: [],
+    metalDown: null,
     tacticLosses: 0,
     factoryProduction: {},
   };

@@ -10,7 +10,7 @@ import { clamp, lerp, damp, angleDiff, segIntersect, pointInPoly, fmtTime } from
 import { loadSave, writeSave, defaultSave, MISSIONS, type SaveData } from "./save";
 import { NPC_META, getDynamicTitle, addWorldEvent, type NPCId } from "./social";
 import {
-  GREETS, getGreeting, buildChoices, TOPICS, FLIRTS, ROASTS, KNUCKLES_TRICKS,
+  GREETS, REFUSALS, getGreeting, buildChoices, TOPICS, FLIRTS, ROASTS, KNUCKLES_TRICKS,
   DUEL_START_BARKS, DUEL_WIN_BARKS, OVERHEAD_BARKS, getWorldGossip, getCrossoverBanter,
   type DialogView, type DialogChoice,
 } from "./dialogDb";
@@ -867,7 +867,7 @@ export class Game {
     const inVault = soc.bankEmeralds?.includes(sight.emerald);
     const sonicHas = soc.carriedEmeralds.includes(sight.emerald);
     // Puzzles and character guardians make a gem far harder to take - Eggman knows this.
-    const sealed = this.puzzleLocked(sight.emerald) || !this.emeraldUnlocked(sight.emerald) ? 22 : 0;
+    const sealed = this.isSealed(sight.emerald) ? 22 : 0;
     const warded = this.emeraldGuards(sight.emerald) ? 16 : 0;
     const risk = (inVault ? 25 : sonicHas ? 18 + (this.super ? 20 : 0) : owner ? NPC_META[owner].maxHp * 1.8 + (soc.rel[owner].affinity > 30 ? 5 : 0) : 2) + sealed + warded;
     if (sealed && this.frame % 400 === 0) this.notice(`🌀 Eggman's scouts can't crack the glyph seal on emerald #${sight.emerald + 1}. He waits.`, "#c9a06a");
@@ -960,7 +960,7 @@ export class Game {
       const cores = tier === 2 ? 1 : 2;
       if (soc.eggmanParts < def.parts || soc.eggmanCores < cores || soc.units.length >= 8) continue;
       soc.eggmanParts -= def.parts; soc.eggmanCores -= cores;
-      this.spawnUnit(kind, "eggman", "tails", { x: base.x + 10, z: base.z + 10 });
+      this.spawnUnit(kind, "eggman", (["tails", "knuckles", "amy", "cream", "big", "vector"] as NPCId[])[soc.unitSeq % 6], { x: base.x + 10, z: base.z + 10 });
       this.assignNewUnit(soc.unitSeq - 1);
       this.notice(`🏭 Egg Base T${tier} slowly assembled an ${def.name}${emeraldPower > 1 ? ` (emerald ×${emeraldPower.toFixed(1)})` : ""}.`, "#ff8a65");
     }
@@ -979,7 +979,7 @@ export class Game {
       const drives = kind === "eggcarrier" ? 4 : kind === "eggtank" ? 1 : 0;
       if (soc.eggmanParts < def.parts || soc.eggmanCores < cores || soc.eggmanDrives < drives) continue;
       soc.eggmanParts -= def.parts; soc.eggmanCores -= cores; soc.eggmanDrives -= drives;
-      this.spawnUnit(kind, "eggman", "tails", { x: factory.x + 12, z: factory.z + 12 });
+      this.spawnUnit(kind, "eggman", (["tails", "knuckles", "amy", "cream", "big", "vector"] as NPCId[])[soc.unitSeq % 6], { x: factory.x + 12, z: factory.z + 12 });
       this.assignNewUnit(soc.unitSeq - 1);
       this.notice(`🏗️ Robot Factory T${tier} completed an ${def.name}${emeraldPower > 1 ? ` at ×${emeraldPower.toFixed(1)} power` : ""}.`, "#ff8a65");
     }
@@ -1070,6 +1070,16 @@ export class Game {
     const u = { id: soc.unitSeq++, kind, owner, x: origin.x, y, z: origin.z, hp: def.hp, target, targetStruct };
     soc.units.push(u);
     const obj = M.buildWarUnit(kind as "eggmobile" | "robot" | "eggtank" | "eggcarrier");
+    // RESTORE (обзор): юнит не должен рождаться ВНУТРИ постройки — выталкиваем на край.
+    for (const st of soc.structures.filter((x) => x.owner === "eggman" && x.built)) {
+      const d0 = STRUCTURES[st.kind as keyof typeof STRUCTURES];
+      if (!d0) continue;
+      if (Math.abs(u.x - st.x) < d0.w / 2 + 3 && Math.abs(u.z - st.z) < d0.d / 2 + 3) {
+        const ang = ((u.id * 2.4) % (Math.PI * 2));
+        u.x = st.x + Math.cos(ang) * (d0.w / 2 + 8);
+        u.z = st.z + Math.sin(ang) * (d0.d / 2 + 8);
+      }
+    }
     obj.position.set(u.x, u.y, u.z);
     this.scene.add(obj);
     this.unitObjs.set(u.id, obj);
@@ -1077,10 +1087,8 @@ export class Game {
     // Eggman was "carrying" — decoy gems everywhere, and shooting any of them pulled
     // a real emerald out of the base vault. Since v12 the ONE courier gets its gem
     // at pickup (hunt arrival / shrine steal), so no spawn-time gem is needed.
-    soc.raidAlert = `${def.name} inbound on ${NPC_META[target as NPCId]?.name ?? target}`;
-    this.notice(`${def.icon} ${def.name} launched at ${NPC_META[target as NPCId]?.name ?? target}.`, "#ff8a65");
+    // RESTORE (обзор): запуск ТИХИЙ — тревога только при первом контакте с целью.
     addWorldEvent(soc, `Eggman sent a ${def.name} against ${NPC_META[target as NPCId]?.name ?? target}.`);
-    audio.play("boss");
   }
 
   private updateUnits(dt: number) {
@@ -1177,7 +1185,7 @@ export class Game {
           !soc.structures.some((s) => s.kind === "workshop" && s.owner === "tails" && s.built);
         // RESTORE v17 (deep audit v9→v10): sealed emeralds (conds AND glyph seals)
         // are untouchable for Eggman's units too — the cage is real.
-        if (emerald && !this.emeraldGuards(emerald.id) && !this.puzzleLocked(emerald.id) && this.emeraldUnlocked(emerald.id)) {
+        if (emerald && !this.emeraldGuards(emerald.id) && !this.isSealed(emerald.id)) {
           // RESTORE v17 (вердикт владельца): робот НЕ уносит полевой камень сам —
           // он запирает его в КЛЕТКУ на месте, а забирать прилетает Эггман лично.
           // (Простые бадники — мотобаги/жуки — изумруды не трогают вовсе: подбор
@@ -1214,6 +1222,12 @@ export class Game {
       }
 
       // Attack the target on a fixed cadence.
+      if (!u.alerted && dist < 55) {
+        u.alerted = true;
+        soc.raidAlert = `${def.name} attacking ${NPC_META[u.target as NPCId]?.name ?? u.target}!`;
+        this.notice(`${def.icon} ${def.name} is ATTACKING ${NPC_META[u.target as NPCId]?.name ?? u.target}!`, "#ff8a65");
+        audio.play("boss");
+      }
       const cd = (this.unitAttackT.get(u.id) ?? 0) - (this.unitFreezeT > 0 ? 0 : dt);
       this.unitAttackT.set(u.id, cd);
       if (cd <= 0 && dist < def.range) {
@@ -1317,14 +1331,21 @@ export class Game {
         .sort((a, b) => this.priority(a) - this.priority(b) || a.hp / this.structureMaxHp(a) - b.hp / this.structureMaxHp(b));
       const damagedUnits = soc.units.filter((u) => u.hp < UNITS[u.kind as keyof typeof UNITS].hp)
         .sort((a, b) => a.hp / UNITS[a.kind as keyof typeof UNITS].hp - b.hp / UNITS[b.kind as keyof typeof UNITS].hp);
+      const md = soc.metalDown;
       const post = damagedPosts[0];
-      const unit = !post ? damagedUnits[0] : undefined;
-      if (!post && !unit) continue;
-      const tx = post ? post.x + 7 : unit!.x, tz = post ? post.z + 7 : unit!.z;
+      const unit = !post && !md ? damagedUnits[0] : undefined;
+      if (!post && !unit && !md) continue;
+      const tx = md ? md.x : post ? post.x + 7 : unit!.x, tz = md ? md.z : post ? post.z + 7 : unit!.z;
       const dx = tx - r.x, dz = tz - r.z, d = Math.hypot(dx, dz) || 1;
       if (d > 2) { r.x += dx / d * 8 * dt; r.z += dz / d * 8 * dt; }
       else if (this.frame % 45 === 0) {
-        if (post) { post.hp = Math.min(this.structureMaxHp(post), post.hp + 4); r.structId = post.id; }
+        if (md) {
+          soc.metalDown = null;
+          const metal = this.ents.find((e) => e.npcId === "metal");
+          if (metal) { metal.hp = NPC_META.metal.maxHp; metal.obj.rotation.z = 0; }
+          this.notice("🔧 A repair robot patched Metal Sonic back together.", "#ff8a65");
+        }
+        else if (post) { post.hp = Math.min(this.structureMaxHp(post), post.hp + 4); r.structId = post.id; }
         else if (unit) unit.hp = Math.min(UNITS[unit.kind as keyof typeof UNITS].hp, unit.hp + 5);
         this.burst(tx, heightAt(tx, tz) + 2, tz, 5, "#ffb347", 4);
       }
@@ -1559,7 +1580,7 @@ export class Game {
       // A starved Eggman digs in instead of attacking; he only strikes with reserves.
       const canRaid = bases > 0 && mineCount > 0 && freeAttackers > 0 && !soc.lowProfile && !starving &&
         (soc.warState === "war" || soc.rel.eggman.affinity <= -60);
-      if (canRaid && soc.units.length < 4 && soc.eggmanParts >= 4 && soc.eggmanCores >= 1) {
+      if (canRaid && soc.units.length < 9 && soc.eggmanParts >= 4 && soc.eggmanCores >= 1) {
         const victims = (["tails", "knuckles", "amy", "cream", "big", "vector"] as NPCId[])
           .filter((v) => soc.rel[v].affinity > -40);
         if (victims.length) {
@@ -1575,7 +1596,14 @@ export class Game {
           soc.eggmanParts -= def.parts;
           soc.eggmanCores -= kind === "eggcarrier" ? 15 : kind === "eggtank" ? 4 : kind === "robot" ? 2 : 1;
           soc.eggmanDrives -= kind === "eggcarrier" ? 4 : kind === "eggtank" ? 1 : 0;
+          // RESTORE (обзор): отряд 3–6 — тяжёлый лид + эггмобили-разведчики.
           this.spawnUnit(kind, "eggman", victim);
+          const squad = 2 + (soc.structSeq % 4); // ещё 2–5 сопровождающих
+          for (let sq = 0; sq < squad && soc.units.length < 9; sq++) {
+            if (soc.eggmanParts < UNITS.eggmobile.parts || soc.eggmanCores < 1) break;
+            soc.eggmanParts -= UNITS.eggmobile.parts; soc.eggmanCores -= 1;
+            this.spawnUnit("eggmobile", "eggman", victim);
+          }
         }
       }
     }
@@ -1923,6 +1951,7 @@ export class Game {
         if (dist !== undefined) this.camDist = dist;
       },
       build: (kind: string, owner: string) => this.buildStructure(kind, owner),
+      exportSaveNow: () => { writeSave(this.save); return JSON.stringify(this.save); },
       structs: () => this.structs.map((st) => ({ kind: st.s.kind, owner: st.s.owner, x: st.s.x, y: st.s.y, z: st.s.z })),
       paths,
     };
@@ -1992,7 +2021,8 @@ export class Game {
       const gid = this.emeraldGuardId(spec.id);
       if (!gid || this.save.social.rel[gid].affinity >= 50 || this.save.emeralds[spec.id]) continue;
       const guard = this.ents.find((e) => e.npcId === gid);
-      if (guard) { guard.visitTarget = new THREE.Vector3(spec.p[0] + 4, spec.p[1], spec.p[2] + 4); guard.visitT = 999999; guard.bark = `Guarding the ${spec.name}.`; guard.barkT = 8; }
+      // страж стоит ВНЕ печати (обзор: Шэдоу застревал в ободке синего)
+      if (guard) { guard.visitTarget = new THREE.Vector3(spec.p[0] + 5.5, spec.p[1], spec.p[2] + 5.5); guard.visitT = 999999; guard.bark = `Guarding the ${spec.name}.`; guard.barkT = 8; }
     }
     // One-time migration: legacy chili-dog counter → real inventory (single source of truth).
     if (this.save.social.chiliDogs > 0 && !this.save.social.raidFlags.includes("mig:chili")) {
@@ -2307,10 +2337,15 @@ export class Game {
     }
   }
   emeraldSealOpen(id: number) {
+    const soc = this.save.social;
+    if (soc.brokenSeals.includes(id)) return true;   // взломана Руж/Эггманом
+    if (soc.extraSeals.includes(id)) return false;   // поставлена Сильвером
     if (id === 2) return this.save.glyphs.filter(Boolean).length >= 4;
     if (id === 5) return this.save.glyphs.every(Boolean);
     return this.emeraldUnlocked(id);
   }
+  // Полный «запечатан?» для подбора: любой источник печати.
+  isSealed(id: number): boolean { return !this.emeraldSealOpen(id); }
   private setGlyphDone(e: Ent) {
     const rune = e.obj.getObjectByName("rune") as THREE.Mesh;
     if (rune) rune.material = M.mat("#ffd23a", { emissive: "#ffaa00", ei: 1 });
@@ -2424,6 +2459,8 @@ export class Game {
     this.updateEnts(dt);
     this.npcEmeraldPolicy(dt);
     this.updateFieldCages(dt);
+    this.updateSealCracking(dt);
+    this.updateMetalAI(dt);
     this.eggmanRoam(dt);
     this.updateMasterHunters(dt);
     this.updateGuardian(dt);
@@ -2764,6 +2801,22 @@ export class Game {
       }
       return;
     }
+    if (soc.metalDown) {
+      const md = soc.metalDown;
+      const d = Math.hypot(egg.pos.x - md.x, egg.pos.z - md.z);
+      if (d < 8) {
+        soc.metalDown = null;
+        const metal = this.ents.find((e) => e.npcId === "metal");
+        if (metal) { metal.hp = NPC_META.metal.maxHp; metal.obj.rotation.z = 0; }
+        egg.bark = "There-there, my masterpiece. Daddy's got you."; egg.barkT = 9;
+        this.notice("🥚🔧 Eggman recovered Metal Sonic and rebooted him.", "#ff8a65");
+        this.persist();
+      } else {
+        this.escortWalk(egg, md.x, md.z, 17, dt);
+        egg.obj.position.y = Math.max(heightAt(egg.pos.x, egg.pos.z), 0) + 4;
+      }
+      return;
+    }
     if (soc.lowProfile) { this.eggmanWalk = null; return; }
     const army = soc.units.length;
     const desperate = soc.rel.eggman.affinity <= -70 || (soc.warState === "truce" && soc.eggmanEmeralds.length === 0 && soc.units.length === 0);
@@ -2817,8 +2870,16 @@ export class Game {
         if (npc && (npc.koTimer ?? 0) > 0) this.eggmanSeizeEmerald(target.emerald, String(target.emerald), holderNpc);
         else if (npc && npc.pos.distanceTo(egg.pos) < 14 && !npc.dueling) this.startNpcDuel(npc); // keep the sighting
         else soc.emeraldSightings.shift();
+      } else if (freeEnt && freeEnt.pos.distanceTo(egg.pos) < 16 && this.isSealed(freeEnt.id) && !this.emeraldGuards(freeEnt.id)) {
+        // Запечатанный камень: Эггман начинает ДОЛГИЙ взлом (60с) — печать бьёт
+        // столбом света в небо, все видят, можно успеть помешать.
+        this.eggmanCracking = { em: freeEnt.id, t: 60, x: freeEnt.pos.x, z: freeEnt.pos.z };
+        this.notice(`🥚⛏️ Eggman started CRACKING the seal on the ${L.emeralds.find((x) => x.id === freeEnt.id)?.name} — a light pillar marks the spot (60s)!`, "#ff5a45");
+        addWorldEvent(soc, "Eggman is drilling through an emerald seal — the beam is visible across the island.");
+        this.eggmanWalk = null;
+        return;
       } else if (freeEnt && freeEnt.pos.distanceTo(egg.pos) < 16 &&
-        !this.emeraldGuards(freeEnt.id) && !this.puzzleLocked(freeEnt.id) && this.emeraldUnlocked(freeEnt.id)) {
+        !this.emeraldGuards(freeEnt.id) && !this.isSealed(freeEnt.id)) {
         freeEnt.alive = false; freeEnt.obj.visible = false;
         egg.bark = "OHOHO! Finders keepers, hedgehog!"; egg.barkT = 10;
         this.notice(`🥚 Eggman grabbed the free ${L.emeralds.find((s) => s.id === freeEnt.id)?.name ?? "emerald"} himself!`, "#ff5a45");
@@ -2976,6 +3037,7 @@ export class Game {
 
   // ---- Sonic damages buildings and war machines by hitting them himself ----
   strikeCooldown = 0;
+  actCd = new Map<string, number>(); // анти-спам наградных опций
   boostLockout = false; // гистерезис буста (см. wantBoost)
   retakeT = 0;   // active Master Emerald assault: doubles damage vs Egg structures
   private playerStrikes(dt: number) {
@@ -3382,6 +3444,114 @@ export class Game {
     if (Math.hypot(this.p.x, this.p.z) > 1250 || this.p.y < -40) { this.toast("Out of bounds!", "#faa"); this.respawn(); }
   }
 
+  // ---- МЕТАЛ-ИИ (обзор): периодически нападает на персонажей в дуэлях;
+  // проигрыш → лежит сломанный (Эггман или ремонтник забирают) или быстро бежит.
+  metalAtkT = 70;
+  metalVictim: NPCId | null = null;
+  metalHitT = 0;
+  private updateMetalAI(dt: number) {
+    const soc = this.save.social;
+    const metal = this.ents.find((e) => e.npcId === "metal");
+    if (!metal || soc.metalReprogrammed) return;
+    // Сломан: лежит на месте, ждёт эвакуации.
+    if (soc.metalDown) {
+      metal.pos.set(soc.metalDown.x, Math.max(heightAt(soc.metalDown.x, soc.metalDown.z), 0) + 0.6, soc.metalDown.z);
+      metal.obj.position.set(metal.pos.x, metal.pos.y - 0.6, metal.pos.z);
+      metal.obj.rotation.z = 1.25;
+      if (this.frame % 30 === 0) this.burst(metal.pos.x, metal.pos.y + 1, metal.pos.z, 2, "#556", 4, 0);
+      return;
+    }
+    metal.obj.rotation.z = 0;
+    if (metal.dueling || (metal.koTimer ?? 0) > 0 || this.dialog?.npc === metal) return;
+    if (this.metalVictim === null) {
+      this.metalAtkT -= dt;
+      if (this.metalAtkT <= 0) {
+        const cast: NPCId[] = ["tails", "amy", "knuckles", "cream", "big", "vector", "blaze", "silver"];
+        this.metalVictim = cast[Math.floor(this.playTime * 7) % cast.length];
+        this.metalAtkT = 100 + (this.frame % 60);
+        metal.bark = `TARGET SELECTED: ${NPC_META[this.metalVictim].name.toUpperCase()}.`; metal.barkT = 8;
+        this.notice(`🤖 Metal Sonic is hunting ${NPC_META[this.metalVictim].name}!`, "#8899aa");
+      }
+      return;
+    }
+    const victim = this.ents.find((e) => e.npcId === this.metalVictim);
+    if (!victim || (victim.koTimer ?? 0) > 0) { this.metalVictim = null; return; }
+    const d = metal.pos.distanceTo(victim.pos);
+    if (d > 4) { this.escortWalk(metal, victim.pos.x, victim.pos.z, 26, dt); metal.pos.y = Math.max(heightAt(metal.pos.x, metal.pos.z), 0) + 1; metal.obj.position.set(metal.pos.x, metal.pos.y - 1, metal.pos.z); return; }
+    // Дуэльный обмен ударами
+    this.metalHitT -= dt;
+    if (this.metalHitT > 0) return;
+    this.metalHitT = 1.3;
+    metal.hp = metal.hp ?? NPC_META.metal.maxHp;
+    victim.hp = victim.hp ?? victim.maxHp ?? NPC_META[this.metalVictim].maxHp;
+    victim.hp -= 2;
+    metal.hp -= 1 + (NPC_META[this.metalVictim].maxHp > 9 ? 2 : 1);
+    this.burst(victim.pos.x, victim.pos.y + 1.5, victim.pos.z, 10, "#8899aa", 8);
+    audio.play("hit");
+    if (victim.hp <= 0) {
+      victim.koTimer = 12; victim.dueling = false;
+      const rings = soc.npcRings[this.metalVictim] ?? 0;
+      if (rings) { this.spawnSpill(victim.pos.clone().setY(victim.pos.y + 1), Math.min(16, rings), false); soc.npcRings[this.metalVictim] = 0; }
+      this.npcEmeraldPolicy(0);
+      this.notice(`🤖 Metal Sonic defeated ${NPC_META[this.metalVictim].name} in a duel!`, "#ff8080");
+      addWorldEvent(soc, `Metal Sonic beat ${NPC_META[this.metalVictim].name} in a street duel.`);
+      this.metalVictim = null;
+      metal.hp = NPC_META.metal.maxHp;
+      return;
+    }
+    if ((metal.hp ?? 1) <= 3) {
+      this.metalVictim = null;
+      if ((this.frame % 2) === 0) {
+        soc.metalDown = { x: metal.pos.x, z: metal.pos.z };
+        this.notice("🤖💥 Metal Sonic is DOWN — sparking in the grass. Eggman will want him back.", "#ffd23a");
+        addWorldEvent(soc, "Metal Sonic broke down after losing a duel.");
+      } else {
+        metal.bark = "TACTICAL RETREAT. THIS NEVER HAPPENED."; metal.barkT = 8;
+        metal.roamTarget = { x: metal.home?.x ?? 0, z: metal.home?.z ?? 0 }; metal.roamT = 20;
+        metal.hp = NPC_META.metal.maxHp;
+        this.notice("🤖 Metal Sonic fled the duel at top speed.", "#8899aa");
+      }
+      this.persist();
+    }
+  }
+
+  // ---- Взлом печати Эггманом: долгий, со столбом света (обзор) ----
+  eggmanCracking: { em: number; t: number; x: number; z: number } | null = null;
+  private crackBeam: THREE.Mesh | null = null;
+  private updateSealCracking(dt: number) {
+    const soc = this.save.social;
+    const c = this.eggmanCracking;
+    if (!c) { if (this.crackBeam) { this.scene.remove(this.crackBeam); this.crackBeam = null; } return; }
+    const egg = this.ents.find((e) => e.npcId === "eggman");
+    // Прервали: Эггман в нокауте/дуэли или отогнан от камня
+    if (!egg || (egg.koTimer ?? 0) > 0 || egg.dueling || Math.hypot(egg.pos.x - c.x, egg.pos.z - c.z) > 14) {
+      this.notice("🛑 Eggman's seal-cracking was interrupted!", "#7dffb0");
+      this.eggmanCracking = null;
+      return;
+    }
+    if (!this.crackBeam) {
+      this.crackBeam = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.1, 1.6, 240, 10, 1, true),
+        new THREE.MeshBasicMaterial({ color: "#fff2a0", transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false }),
+      );
+      this.crackBeam.position.set(c.x, Math.max(heightAt(c.x, c.z), 0) + 120, c.z);
+      this.scene.add(this.crackBeam);
+    }
+    (this.crackBeam.material as THREE.MeshBasicMaterial).opacity = 0.25 + Math.sin(this.playTime * 6) * 0.12;
+    if (this.frame % 12 === 0) this.burst(c.x, Math.max(heightAt(c.x, c.z), 0) + 2, c.z, 3, "#fff2a0", 6, 0);
+    egg.bark = "Drilling... DRILLING! This seal is INSULTINGLY well-made!"; egg.barkT = 3;
+    c.t -= dt;
+    if (c.t <= 0) {
+      soc.brokenSeals.push(c.em);
+      soc.extraSeals = soc.extraSeals.filter((x) => x !== c.em);
+      this.refreshCages();
+      this.notice(`💥 Eggman CRACKED the seal on emerald #${c.em + 1}!`, "#ff4040");
+      addWorldEvent(soc, "Eggman drilled through an emerald seal.");
+      this.eggmanCracking = null;
+      this.persist();
+    }
+  }
+
   // ---- Полевые клетки с изумрудами (обзор): меши, разлом Соником ----
   cageObjs = new Map<number, THREE.Group>();
   private updateFieldCages(dt: number) {
@@ -3551,7 +3721,7 @@ export class Game {
     for (const e of this.ents) {
       if (!e.alive) continue;
       if (!(e.kind === "motobug" || e.kind === "buzzer" || e.kind === "monitor" || e.kind === "balloon" || e.kind === "spring" || e.kind === "bumper" || e.kind === "orb" || e.kind === "rock" ||
-        (e.kind === "npc" && (e.dueling || e.npcId === "eggman")))) continue;
+        (e.kind === "npc" && (e.dueling || e.npcId === "eggman" || (e.npcId === "metal" && !this.save.social.metalReprogrammed))))) continue;
       if (e.kind === "spring" && e.cd > 0) continue;
       const dx = e.pos.x - this.p.x, dy = e.pos.y - (this.p.y + 1), dz = e.pos.z - this.p.z;
       const d = Math.hypot(dx, dy, dz);
@@ -3743,11 +3913,8 @@ export class Game {
       }
       case "emerald": {
         // Some emeralds are sealed behind a puzzle (glyph stones / Cyloop).
-        if (this.puzzleLocked(e.id)) { e.cd = 2; break; }
-        // RESTORE v17 (deep audit v9→v10): v9 blocked pickup until the emerald's
-        // cond was met (trial medal / colossus / red rings); v10's rewrite checked
-        // only the glyph seals, so caged emeralds could be grabbed anyway.
-        if (!this.emeraldUnlocked(e.id)) {
+        if (this.puzzleLocked(e.id) && !this.save.social.brokenSeals.includes(e.id)) { e.cd = 2; break; }
+        if (this.isSealed(e.id)) {
           e.cd = 3;
           const spec = L.emeralds.find((s) => s.id === e.id)!;
           this.toast(`🔒 Sealed! ${spec.hint}`, "#ccc");
@@ -3788,8 +3955,8 @@ export class Game {
         break;
       }
       case "npc": {
-        // Eggman is the only character who can be attacked outright with no dialogue.
-        if (e.npcId === "eggman" && atk && !e.dueling) {
+        // Эггман и МЕТАЛ атакуемы сразу, без диалога (обзор).
+        if ((e.npcId === "eggman" || (e.npcId === "metal" && !this.save.social.metalReprogrammed)) && atk && !e.dueling) {
           const socE = this.save.social;
           if (socE.inTransitEmerald !== null && socE.courierUnitId === null) {
             // RESTORE (обзор): первый удар выбивает клетку из захвата — она падает
@@ -4292,6 +4459,14 @@ export class Game {
         villain ? "Are you SERIOUS? Hand it over before you change your mind!" : "You'd trust me with one of those?",
         "", giveActs]);
     }
+    // RESTORE (обзор): просьба помочь атакованному — NPC может ОТКАЗАТЬСЯ.
+    if (soc.units.length && id !== "eggman" && id !== "metal") {
+      const victimId = soc.units[0].target as NPCId;
+      if (victimId && victimId !== id && NPC_META[victimId]) {
+        root.push([`🆘 ${NPC_META[victimId].name} is under attack — can you help them?`,
+          "Hm. Let me think about that...", `HELPOUT:${victimId}`]);
+      }
+    }
     // RESTORE v17 (ported from v14F, deep audit): the SOCIAL way to get an emerald
     // back from its holder — ask (persuade), ask them to bank it, or buy it from
     // Rouge. Before this, the only recourse was beating them unconscious.
@@ -4367,6 +4542,9 @@ export class Game {
   // building. Each kind gets its own actions instead of a copy of the owner's dialogue.
   buildingMenu = false;
   private buildingRef: number | null = null;
+
+  // Экспорт сейва: публично и надёжно (минификация не ломает вызов из App).
+  exportSaveNow(): string { writeSave(this.save); return JSON.stringify(this.save); }
 
   openBuildingDialog(st: { s: Structure }, ownerEnt: Ent, line: string) {
     this.buildingRef = st.s.id;
@@ -4561,7 +4739,7 @@ export class Game {
     // Gags & pranks (launches, punches into orbit, vandalism).
     if (t(/(?:^|\s)(?:P|L|PRANK:\S*)(?=\s|$)/)) return { kind: "gag", tag: "Gag", color: "#fff27a" };
     // Big mechanical super actions: construction, empire ops, emerald ops, faction moves.
-    if (t(/(?:^|\s)(?:BUILD[A-Z]*:?\S*|DESTROY:?\S*|ROB|TRUCE|REVERT|STEALMETAL|UNMETAL|TORNADO\S*|FLY\S*|BOMB|GIVEGEM:\S*|PROMISE:?\S*|FULFIL\S*|BANKEM|TAKEEM|EVACUATE|FESTIVAL|FIREWALL|FORESEE|FORTIFY|FREEZEUNITS|HACKUNIT|HEISTPARTS|INTERCEPT|INVESTIGATE|JAMMINES|PLEAD|RALLY|RECALL|SABOTAGE|SALVAGE|SCORCH|SHELTER|TOWTANK|WARPUNIT|DRONES|CHAOREPAIR|CANCELDELIVERY|BOUNTY|EGG[A-Z]+\S*|ORDER:\S*|PATROL:\S*|PACT:\S*|CONTRACT:\S*|EGGJOB:\S*|CONTEST:\S*|DELIVER:\S*|CALLNPC:\S*|CHARGEM:\S*|SPY:\S*|PERSUADE:\S*|G|T|W|M|D|S|H|E|X|R|C)(?=\s|$)/))
+    if (t(/(?:^|\s)(?:BUILD[A-Z]*:?\S*|DESTROY:?\S*|ROB|TRUCE|REVERT|STEALMETAL|UNMETAL|TORNADO\S*|FLY\S*|BOMB|GIVEGEM:\S*|PROMISE:?\S*|FULFIL\S*|BANKEM|TAKEEM|EVACUATE|FESTIVAL|FIREWALL|FORESEE|FORTIFY|FREEZEUNITS|HACKUNIT|HEISTPARTS|INTERCEPT|INVESTIGATE|JAMMINES|PLEAD|RALLY|RECALL|SABOTAGE|SALVAGE|SCORCH|SHELTER|TOWTANK|WARPUNIT|DRONES|CHAOREPAIR|CANCELDELIVERY|BOUNTY|EGG[A-Z]+\S*|ORDER:\S*|PATROL:\S*|PACT:\S*|CONTRACT:\S*|EGGJOB:\S*|CONTEST:\S*|DELIVER:\S*|CALLNPC:\S*|CHARGEM:\S*|ROUGEBREAK|SILVERSEAL|SPY:\S*|PERSUADE:\S*|G|T|W|M|D|S|H|E|X|R|C)(?=\s|$)/))
       return { kind: "super", tag: "Super action", color: "#ff9a3a" };
     if (eff.includes("@")) return { kind: "story", tag: "Story", color: "#ff9ad0" };
     // Paying / handing something over (items, rings, debt, emeralds).
@@ -4964,6 +5142,59 @@ export class Game {
         if (!t) { this.toast("No hostile structures left standing.", "#ccc"); continue; }
         this.damageStructure(t, 9999, true);
         this.score += 2000;
+        continue;
+      }
+      if (tk.startsWith("HELPOUT:")) {
+        const victimId = tk.slice(8) as NPCId;
+        const chance = clamp((rel.affinity + (rel.mood ?? 0) * 12 + (["tails", "big", "knuckles", "cream"].includes(id) ? -20 : 10) + 35) / 100, 0.1, 0.92);
+        if (Math.random() > chance) {
+          const pool = REFUSALS[id];
+          this.renderDialog(npc, pool[(soc.seen.length + rel.wins) % pool.length], `Please — ${NPC_META[victimId].name} needs backup!`);
+          return;
+        }
+        if (!soc.defenders.includes(id)) soc.defenders.push(id);
+        npc.roamTarget = { x: this.ents.find((x) => x.npcId === victimId)?.home?.x ?? npc.pos.x, z: this.ents.find((x) => x.npcId === victimId)?.home?.z ?? npc.pos.z };
+        npc.roamT = 60;
+        this.notice(`🛡️ ${NPC_META[id].name} is heading out ALONE to defend ${NPC_META[victimId].name}!`, "#7dffb0");
+        addWorldEvent(soc, `${NPC_META[id].name} rushed to defend ${NPC_META[victimId].name}.`);
+        this.renderDialog(npc, "On it. Keep Eggman busy on your end!", "Thank you! Go, go!");
+        return;
+      }
+      if (tk === "ROUGEBREAK") {
+        // Руж вскрывает ближайшую печать (в радиусе 30).
+        const target = this.ents.filter((x) => x.kind === "emerald" && x.alive && this.isSealed(x.id))
+          .sort((a, b) => a.pos.distanceTo(this.p) - b.pos.distanceTo(this.p))[0];
+        if (!target || target.pos.distanceTo(this.p) > 30) { this.persuadeFailed = "No sealed emerald nearby (bring her within 30u)"; return; }
+        soc.brokenSeals.push(target.id);
+        soc.extraSeals = soc.extraSeals.filter((x) => x !== target.id);
+        this.refreshCages();
+        this.burst(target.pos.x, target.pos.y, target.pos.z, 40, "#d892ff", 14);
+        audio.play("emerald");
+        this.notice(`🦇 Rouge cracked the seal on the ${L.emeralds.find((x) => x.id === target.id)?.name}! Anyone can grab it now.`, "#d892ff");
+        addWorldEvent(soc, "Rouge cracked an emerald seal like a safe.");
+        this.persist();
+        continue;
+      }
+      if (tk === "SILVERSEAL") {
+        // Сильвер ставит печать на ближайший НЕзапечатанный свободный камень (радиус 30).
+        const target = this.ents.filter((x) => x.kind === "emerald" && x.alive && !this.isSealed(x.id))
+          .sort((a, b) => a.pos.distanceTo(this.p) - b.pos.distanceTo(this.p))[0];
+        if (!target || target.pos.distanceTo(this.p) > 30) { this.persuadeFailed = "No unsealed emerald nearby (bring him within 30u)"; return; }
+        soc.extraSeals.push(target.id);
+        soc.brokenSeals = soc.brokenSeals.filter((x) => x !== target.id);
+        const ent = target;
+        if (!ent.cage) {
+          const seal = M.buildSealRing(L.emeralds.find((x) => x.id === ent.id)?.color ?? "#3ff0ff");
+          const n8 = new THREE.Vector3(); const gy8 = heightAt(ent.pos.x, ent.pos.z, n8);
+          seal.position.set(ent.pos.x, gy8 + 0.05, ent.pos.z);
+          seal.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), n8);
+          this.scene.add(seal); ent.cage = seal;
+        }
+        this.refreshCages();
+        this.burst(target.pos.x, target.pos.y, target.pos.z, 30, "#3ff0ff", 10);
+        this.notice(`⏳ Silver sealed the ${L.emeralds.find((x) => x.id === target.id)?.name} in a time-lock! Eggman will need AGES to crack it.`, "#3ff0ff");
+        addWorldEvent(soc, "Silver time-sealed a Chaos Emerald.");
+        this.persist();
         continue;
       }
       if (tk.startsWith("CHARGEM:")) {
@@ -5378,7 +5609,10 @@ export class Game {
         continue;
       }
       if (tk === "FORESEE") {
-        const next = soc.units[0]?.target ?? (["tails", "knuckles", "amy", "cream"] as NPCId[])[Math.floor(this.playTime / 30) % 4];
+        // RESTORE (обзор): Сильвер предсказывает ПО-НАСТОЯЩЕМУ — той же формулой,
+        // которой Эггман выберет следующую жертву рейда.
+        const vlist = (["tails", "knuckles", "amy", "cream", "big", "vector"] as NPCId[]).filter((v) => soc.rel[v].affinity > -40);
+        const next = soc.units[0]?.target ?? (vlist.length ? vlist[Math.floor(this.playTime / 30) % vlist.length] : "tails");
         this.toast(`🔮 Silver's vision: Eggman's next target is ${NPC_META[next as NPCId]?.name ?? next}. Get there first.`, "#3ff0ff", true);
         this.score += 600;
         continue;
@@ -5562,7 +5796,16 @@ export class Game {
         case "K": this.hitNpc(npc, 99); break;
         case "B": this.spawnFlicky(npc.pos.clone()); this.spawnFlicky(this.p.clone()); break;
         case "$": { const st = 25; this.addRings(st); rel.affinity -= 14; this.toast(`🤏 Pickpocketed ${st} rings!`, "#ffd23a"); break; }
-        case "c": { soc.companion = soc.companion === id ? null : id; this.toast(soc.companion ? `🏃 ${NPC_META[id].name} joined you!` : `${NPC_META[id].name} stays here.`, "#7dffb0"); break; }
+        case "c": {
+          if (soc.companion !== id && (rel.affinity < 25 || (rel.mood ?? 0) < 0) && Math.random() < 0.55) {
+            const pool = REFUSALS[id];
+            this.renderDialog(npc, pool[(soc.seen.length * 3 + rel.roastIdx) % pool.length], "Come run with me?");
+            break;
+          }
+          soc.companion = soc.companion === id ? null : id;
+          this.toast(soc.companion ? `🏃 ${NPC_META[id].name} joined you!` : `${NPC_META[id].name} stays here.`, "#7dffb0");
+          break;
+        }
         case "tp": {
           // Safe teleport: route through warpTo (safeStand + ground snap) instead of a raw
           // position copy. The raw copy (unchanged since v3) could drop Sonic inside a
@@ -5601,6 +5844,23 @@ export class Game {
     const npc = this.dialog.npc;
     const id = npc.npcId!;
     if (act === "close") { this.dialog = null; this.input.requestLock(); audio.play("select"); return; }
+    // RESTORE (обзор): «кликабельные много раз» наградные опции — кулдаун 90с.
+    if (typeof act !== "string") {
+      const arr = act as Act;
+      const tok = arr[2] ?? "";
+      if (/(?:^|\s)(?:s\+\d|r\+\d|i\+[a-z]+|d\+\d|b|sp|sh|iv|h)(?=\s|$)/.test(tok) && !tok.includes("!")) {
+        const key = (this.dialog?.npc.npcId ?? "?") + "|" + arr[0];
+        const last = this.actCd.get(key) ?? -999;
+        if (this.playTime - last < 90) {
+          const id0 = this.dialog?.npc.npcId as NPCId;
+          const pool = VOICE[id0]?.no ?? ["Not again so soon."];
+          this.renderDialog(this.dialog!.npc, pool[(arr[0].length) % pool.length], arr[0]);
+          audio.play("select");
+          return;
+        }
+        this.actCd.set(key, this.playTime);
+      }
+    }
     if (act === "nav:next") { this.dlgPage++; audio.play("select"); this.renderDialog(npc, this.dialog.view.speakerLine, this.dialog.view.sonicReply); return; }
     if (act === "nav:back") {
       this.dlgPath.pop();
@@ -6856,7 +7116,7 @@ export class Game {
               if (arrived || (e.roamT ?? 0) <= 0) {
                 const found = this.ents.find((en) => en.kind === "emerald" && en.alive && !this.save.emeralds[en.id] &&
                   !soc.npcEmeralds[String(en.id)] && en.pos.distanceTo(e.pos) < 14);
-                if (found && !this.emeraldGuards(found.id) && !this.puzzleLocked(found.id) && this.emeraldUnlocked(found.id)) {
+                if (found && !this.emeraldGuards(found.id) && !this.isSealed(found.id)) {
                   const fid = found.id;
                   const spec = L.emeralds.find((s) => s.id === fid);
                   const banksIt = id === "silver" || id === "cream" || id === "vector" || id === "tails";
