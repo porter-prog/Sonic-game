@@ -243,6 +243,31 @@ export class Game {
   }
 
   // ---------- STRUCTURES ----------
+  // RESTORE v17 (Б2): construction used to know nothing about the zone's gimmicks, so
+  // Eggman happily dug mines under loop-de-loops. Precompute no-build circles around
+  // every loop, rail, spring and bumper once and reject candidate sites inside them.
+  private gimmickZones: { x: number; z: number; r: number }[] | null = null;
+  private noBuildZones() {
+    if (this.gimmickZones) return this.gimmickZones;
+    const zones: { x: number; z: number; r: number }[] = [];
+    for (const rail of L.rails) {
+      if (rail.kind === "loop") {
+        let cx = 0, cz = 0;
+        for (const p of rail.pts) { cx += p[0]; cz += p[2]; }
+        zones.push({ x: cx / rail.pts.length, z: cz / rail.pts.length, r: 26 });
+      } else {
+        for (let i = 0; i < rail.pts.length; i += 3) zones.push({ x: rail.pts[i][0], z: rail.pts[i][2], r: 12 });
+      }
+    }
+    for (const s of L.springs) zones.push({ x: s.p[0], z: s.p[2], r: 10 });
+    for (const b of L.bumpers) zones.push({ x: b[0], z: b[2], r: 10 });
+    this.gimmickZones = zones;
+    return zones;
+  }
+  private nearGimmick(x: number, z: number) {
+    return this.noBuildZones().some((g) => Math.hypot(x - g.x, z - g.z) < g.r);
+  }
+
   private structSite(kind: string, owner: string, anchor?: { x: number; z: number }) {
     const resident = this.ents.find((e) => e.npcId === owner);
     const near = anchor ?? (kind === "house" && resident?.home ? resident.home : this.p);
@@ -256,6 +281,7 @@ export class Game {
       // No building on water or underwater: require dry, reasonably flat land.
       if (y < 4 || Math.hypot(x, z) >= 980) continue;
       if (Math.hypot(x - this.p.x, z - this.p.z) < 8) continue;
+      if (this.nearGimmick(x, z)) continue;
       if (owner === "eggman" && this.save.social.lowProfile && this.ents.some((e) => e.npcId && e.npcId !== "eggman" && e.home && Math.hypot(x - e.home.x, z - e.home.z) < 180)) continue;
       if (this.structs.some((st) => Math.hypot(x - st.s.x, z - st.s.z) < 28)) continue;
       const corner = 7;
@@ -269,6 +295,7 @@ export class Game {
       const a = i * 2.399963, d = 90 + (i % 40) * 22;
       const x = Math.cos(a) * d, z = Math.sin(a) * d, y = heightAt(x, z);
       if (y < 4) continue;
+      if (this.nearGimmick(x, z)) continue;
       if (this.structs.some((st) => Math.hypot(x - st.s.x, z - st.s.z) < 30)) continue;
       if (Math.abs(heightAt(x + 7, z + 7) - y) > 5) continue;
       return { x, y, z };
@@ -281,7 +308,8 @@ export class Game {
     let site = this.structSite(kind, owner);
     // Hard guarantee: never on water or underwater.
     if (heightAt(site.x, site.z) < 3) {
-      site = this.structSite(kind, owner, { x: 0, z: 0 });
+      for (let attempt = 1; attempt <= 5 && heightAt(site.x, site.z) < 3; attempt++)
+        site = this.structSite(kind, owner, { x: -720 + ((attempt * 397) % 1400), z: -720 + ((attempt * 523) % 1400) });
       if (heightAt(site.x, site.z) < 3) { this.toast("No dry land free for that build right now.", "#ff8080"); return; }
     }
     const s: Structure = { id: this.save.social.structSeq++, kind: def.kind, owner, x: site.x, y: site.y, z: site.z, hp: def.hp, built: true, tier: 1 };
@@ -558,7 +586,16 @@ export class Game {
       const ws = soc.structures.find((s) => s.kind === "workshop" && s.owner === "tails");
       site = ws ? { x: ws.x + 3, z: ws.z + 26, y: 0 } as any : site;
       (site as any).y = heightAt(site.x, site.z);
-    } else if (heightAt(site.x, site.z) < 4) site = this.structSite(kind, owner, { x: 0, z: 0 });
+    } else if (heightAt(site.x, site.z) < 4) {
+      // RESTORE v17 (Б2): the old fallback re-anchored EVERY wet site to {0,0} — the map
+      // centre next to the plaza loop — which is why Eggman "always built in one place".
+      // Retry with fresh pseudo-random anchors instead; the island-wide sweep inside
+      // structSite is the true last resort.
+      for (let attempt = 1; attempt <= 5 && heightAt(site.x, site.z) < 4; attempt++) {
+        const seed = soc.structSeq * 7 + attempt * 131;
+        site = this.structSite(kind, owner, { x: -720 + ((seed * 173) % 1400), z: -720 + ((seed * 271) % 1400) });
+      }
+    }
     soc.buildJobs.push({ owner, kind, x: site.x, z: site.z, progress: 0, upgradeId });
     const npc = this.ents.find((e) => e.npcId === owner);
     if (npc) { npc.bark = upgradeId ? `Heading out to upgrade my ${kind}.` : `Surveying a site for my ${kind}.`; npc.barkT = 12; }
@@ -727,12 +764,26 @@ export class Game {
         soc.rel.knuckles.mood = -3; soc.rel.rouge.mood = -3;
         addWorldEvent(soc, "Eggman stole the Master Emerald after overpowering its guardian.");
       } else if (knux && !soc.units.some((u) => u.target === "knuckles")) {
-        const free = soc.units.find((u) => !soc.orders.some((o) => o.unitId === u.id));
-        if (free) { free.target = "knuckles"; free.targetStruct = null; this.notice("🥚 Eggman judged the Master Emerald worth the risk and sent troops at Knuckles!", "#ff5a45"); }
+        // RESTORE v17 (Б3): a guardian hunt is squad work — send up to 2 units, not one.
+        const frees = soc.units.filter((u) => !soc.orders.some((o) => o.unitId === u.id) && !u.target).slice(0, 2);
+        for (const f of frees) { f.target = "knuckles"; f.targetStruct = null; }
+        if (frees.length) this.notice(`🥚 Eggman judged the Master Emerald worth the risk — ${frees.length} unit(s) move on Knuckles!`, "#ff5a45");
       }
     }
     if (!soc.emeraldSightings.length) return;
-    const sight = soc.emeraldSightings[0];
+    // RESTORE v17 (Б3): the old code only ever processed sightings[0], and since the
+    // vault sighting was pushed first, Eggman fixated on Tails' workshop forever. Rank
+    // sightings by how easy they are (loose gems first, guarded vault last) and rotate
+    // slowly among equals so every target eventually gets attention.
+    const rankSight = (s: { emerald: number }) => {
+      if (soc.bankEmeralds?.includes(s.emerald)) return 3;
+      if (soc.carriedEmeralds.includes(s.emerald)) return 2;
+      if (soc.npcEmeralds[String(s.emerald)]) return 1;
+      return 0;
+    };
+    const ranked = soc.emeraldSightings.map((s, i) => ({ s, i, r: rankSight(s) })).sort((a, b) => a.r - b.r || a.i - b.i);
+    const bestTier = ranked.filter((x) => x.r === ranked[0].r);
+    const sight = bestTier[Math.floor(this.frame / 2700) % bestTier.length].s;
     const owner = soc.npcEmeralds[String(sight.emerald)] as NPCId | undefined;
     const inVault = soc.bankEmeralds?.includes(sight.emerald);
     const sonicHas = soc.carriedEmeralds.includes(sight.emerald);
@@ -758,13 +809,17 @@ export class Game {
       this.notice(`🥚 Eggman judged the Tails vault worth the risk (power ${power.toFixed(0)}).`, "#ff5a45");
     } else if (owner || sonicHas) {
       const target = owner ?? "sonic";
-      const free = soc.units.find((u) => !soc.orders.some((o) => o.unitId === u.id));
-      if (free) { free.target = target; free.targetStruct = soc.structures.find((s) => s.owner === target && s.kind === "house")?.id ?? null; }
-      else if (soc.eggmanParts >= UNITS.eggmobile.parts && soc.eggmanCores >= 1) {
+      // RESTORE v17 (Б3): attacks are squads again — commit 2-3 free units (power-based)
+      // instead of trickling in one robot at a time.
+      const squadSize = power >= 30 ? 3 : 2;
+      const frees = soc.units.filter((u) => !soc.orders.some((o) => o.unitId === u.id) && u.target !== target).slice(0, squadSize);
+      const houseId = soc.structures.find((s) => s.owner === target && s.kind === "house")?.id ?? null;
+      for (const f of frees) { f.target = target; f.targetStruct = houseId; }
+      if (!frees.length && soc.eggmanParts >= UNITS.eggmobile.parts && soc.eggmanCores >= 1) {
         soc.eggmanParts -= UNITS.eggmobile.parts; soc.eggmanCores--;
         this.spawnUnit("eggmobile", "eggman", target);
       }
-      this.notice(`🥚 Eggman committed forces for emerald #${sight.emerald + 1} (power ${power.toFixed(0)} ≥ risk ${risk.toFixed(0)}).`, "#ff5a45");
+      this.notice(`🥚 Eggman committed ${Math.max(frees.length, 1)} unit(s) for emerald #${sight.emerald + 1} (power ${power.toFixed(0)} ≥ risk ${risk.toFixed(0)}).`, "#ff5a45");
     } else {
       const scout = soc.units.find((u) => !soc.orders.some((o) => o.unitId === u.id));
       if (scout) soc.orders.push({ id: soc.unitSeq++, kind: "hunt", unitId: scout.id, x: sight.x, z: sight.z, target: scout.target });
@@ -3976,16 +4031,34 @@ export class Game {
 
   // Classify an option by what it DOES, so the UI can color it by type.
   private classify(a: Act): { kind: import("./dialogDb").ChoiceKind; tag: string; color: string } {
+    // RESTORE v17 (Б1): the old heuristic dated from v6 and never learned the tokens the
+    // later versions added (RAID:, CONTRACT:, ORDER:, PACT:, PERSUADE:, DELIVER:, EGG*…),
+    // so most mechanical options fell through to the plain blue "Effect" — colours no
+    // longer matched what options actually DID. This version covers the full token
+    // inventory (verified against every acts/superActs/genActs/quests pack).
     const eff = (a[2] ?? "").trim();
     const label = a[0];
     if (a[3]?.length) return { kind: "branch", tag: "Choices ▸", color: "#c8a0ff" };
     if (label.startsWith("📜")) return { kind: "quest", tag: "Quest", color: "#ffd23a" };
-    if (/\b(F)\b/.test(eff) && !eff.includes("?F")) return { kind: "fight", tag: "Fight!", color: "#ff5c5c" };
-    if (/\b(P|L)\b/.test(eff)) return { kind: "gag", tag: "Gag", color: "#fff27a" };
-    if (/BUILD:|DESTROY|ROB|WAR|TRUCE|REVERT|STEALMETAL|UNMETAL|TORNADO|FLY|BOMB|GIVEGEM|PROMISE|FULFIL|\bG\b|\bT\b/.test(eff)) return { kind: "super", tag: "Super action", color: "#ff9a3a" };
+    const t = (re: RegExp) => re.test(eff);
+    // Fights & direct aggression.
+    if ((t(/(?:^|\s)F(?=\s|$)/) && !eff.includes("?F")) || t(/(?:^|\s)(?:RAID:\S*|WAR|RETAKEMASTER)(?=\s|$)/))
+      return { kind: "fight", tag: "Fight!", color: "#ff5c5c" };
+    // Gags & pranks (launches, punches into orbit, vandalism).
+    if (t(/(?:^|\s)(?:P|L|PRANK:\S*)(?=\s|$)/)) return { kind: "gag", tag: "Gag", color: "#fff27a" };
+    // Big mechanical super actions: construction, empire ops, emerald ops, faction moves.
+    if (t(/(?:^|\s)(?:BUILD[A-Z]*:?\S*|DESTROY:?\S*|ROB|TRUCE|REVERT|STEALMETAL|UNMETAL|TORNADO\S*|FLY\S*|BOMB|GIVEGEM:\S*|PROMISE:?\S*|FULFIL\S*|BANKEM|TAKEEM|EVACUATE|FESTIVAL|FIREWALL|FORESEE|FORTIFY|FREEZEUNITS|HACKUNIT|HEISTPARTS|INTERCEPT|INVESTIGATE|JAMMINES|PLEAD|RALLY|RECALL|SABOTAGE|SALVAGE|SCORCH|SHELTER|TOWTANK|WARPUNIT|DRONES|CHAOREPAIR|CANCELDELIVERY|BOUNTY|EGG[A-Z]+\S*|ORDER:\S*|PATROL:\S*|PACT:\S*|CONTRACT:\S*|EGGJOB:\S*|CONTEST:\S*|DELIVER:\S*|CALLNPC:\S*|SPY:\S*|PERSUADE:\S*|G|T|W|M|D|S|H|E|X|R|C)(?=\s|$)/))
+      return { kind: "super", tag: "Super action", color: "#ff9a3a" };
     if (eff.includes("@")) return { kind: "story", tag: "Story", color: "#ff9ad0" };
-    if (/i-|\br-\b|DEBT:/.test(eff) && !/i\+/.test(eff)) return { kind: "take", tag: "Give item", color: "#ffb347" };
-    if (/i\+|\br\+|\bsh\b|\bsp\b|\biv\b|\bb\b|\bh\b/.test(eff)) return { kind: "give", tag: "Receive", color: "#7dffb0" };
+    // Paying / handing something over (items, rings, debt, emeralds).
+    if (t(/(?:^|\s)(?:i-[a-z]+:\d+|r-\d+|DEBT:\S*|BUYPARTS:\S*|GIVECHAOS:\d+)(?=\s|$)/) && !t(/i\+/))
+      return { kind: "take", tag: "Give / pay", color: "#ffb347" };
+    // Receiving something.
+    if (t(/(?:^|\s)(?:i\+[a-z]+:\d+|r\+\d+|sh|sp|iv|b|h)(?=\s|$)/))
+      return { kind: "give", tag: "Receive", color: "#7dffb0" };
+    // Home & stash life.
+    if (t(/(?:^|\s)(?:HOME:\S*|STORE:\S*|WITHDRAW:\S*)(?=\s|$)/))
+      return { kind: "talk", tag: "Home", color: "#a8ffd8" };
     if (eff.trim()) return { kind: "talk", tag: "Effect", color: "#8fe8ff" };
     return { kind: "talk", tag: "Talk", color: "#bfe6ff" };
   }
