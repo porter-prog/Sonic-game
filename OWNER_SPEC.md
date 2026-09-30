@@ -107,3 +107,19 @@ CONTINUE WITH ACTIONS WE NEED AT LEAST 1200 ACTIONS AND 10000 LINES OVER ALL
 > опция скрыта или «у тебя этого нет»); Quality bar: mini-RPG / Sims-like / Yakuza-подобные
 > малые системы. «If a line does nothing — redesign it».
 > (Полные тексты обоих промптов хранятся в истории чата владельца; здесь — конспект.)
+
+
+---
+
+# Промпт v6 (fable-5.1) — фикс-пасс + намёк на цвета
+
+> Новый супер-диалог промпт + строка:
+```
+FIX DIALOG SYSTEM, INVENTORY, AND ALL THE BUGS IN IT, YOU CAN USE DIF COLORS OF THE LINES DEPENDING WHAT TYPE IT IS.
+AND ADD NEW MECHANICS FOR THE DIALOGS.
+```
+> Уточнение владельца: v6 не знала о v2 — строка про цвета была НАМЁКОМ вернуть
+> что-то похожее на цветные опции v2. Сверка палитр (сессия 17): семантика v2
+> сохранена и расширена в classify() (Б1): Fight красный (#ff4d4d→#ff5c5c),
+> Talk голубой (#8fe8ff→#bfe6ff/#8fe8ff), розовый флирта → Story (#ff9ad0 дословно),
+> жёлтый схем → Quest/Gag; 11 категорий против 5 в v2.
