@@ -1,0 +1,455 @@
+// CORE: low-poly procedural models built from primitives
+import * as THREE from "three";
+
+const matCache = new Map<string, THREE.Material>();
+export function mat(color: string, opts: { emissive?: string; ei?: number; std?: boolean; transparent?: boolean; opacity?: number } = {}) {
+  const key = color + JSON.stringify(opts);
+  let m = matCache.get(key);
+  if (!m) {
+    if (opts.std) m = new THREE.MeshStandardMaterial({ color, flatShading: true, roughness: 0.35, metalness: 0.3, emissive: opts.emissive ?? "#000", emissiveIntensity: opts.ei ?? 1, transparent: opts.transparent, opacity: opts.opacity ?? 1 });
+    else m = new THREE.MeshLambertMaterial({ color, flatShading: true, emissive: opts.emissive ?? "#000", emissiveIntensity: opts.ei ?? 1, transparent: opts.transparent, opacity: opts.opacity ?? 1 });
+    matCache.set(key, m);
+  }
+  return m;
+}
+
+function mesh(g: THREE.BufferGeometry, m: THREE.Material, x = 0, y = 0, z = 0, shadow = true) {
+  const o = new THREE.Mesh(g, m);
+  o.position.set(x, y, z);
+  o.castShadow = shadow;
+  return o;
+}
+
+export interface SonicRig {
+  root: THREE.Group;
+  body: THREE.Group;
+  ball: THREE.Mesh;
+  armL: THREE.Group; armR: THREE.Group; legL: THREE.Group; legR: THREE.Group;
+  head: THREE.Group;
+  blueMats: THREE.MeshStandardMaterial[];
+  shield: THREE.Mesh;
+  aura: THREE.Mesh;
+}
+
+export function buildSonic(): SonicRig {
+  const root = new THREE.Group();
+  const body = new THREE.Group();
+  root.add(body);
+  const blue = new THREE.MeshStandardMaterial({ color: "#1d4fe0", flatShading: true, roughness: 0.5, emissive: "#000" });
+  const blue2 = blue.clone();
+  const peach = mat("#f5c48e");
+  const white = mat("#ffffff");
+  const red = mat("#e01b24", { std: true });
+  const black = mat("#111111");
+  const green = mat("#1fa84a", { emissive: "#0a4", ei: 0.3 });
+
+  const torso = mesh(new THREE.IcosahedronGeometry(0.5, 1), blue, 0, 1.0, 0);
+  torso.scale.set(1, 1.1, 0.9);
+  body.add(torso);
+  const belly = mesh(new THREE.IcosahedronGeometry(0.36, 1), peach, 0, 0.95, 0.24);
+  belly.scale.set(1, 1.1, 0.55);
+  body.add(belly);
+
+  const head = new THREE.Group();
+  head.position.set(0, 1.85, 0);
+  body.add(head);
+  head.add(mesh(new THREE.IcosahedronGeometry(0.62, 1), blue2, 0, 0, 0));
+  const muzzle = mesh(new THREE.IcosahedronGeometry(0.3, 1), peach, 0, -0.16, 0.44);
+  muzzle.scale.set(1.15, 0.8, 0.8);
+  head.add(muzzle);
+  head.add(mesh(new THREE.IcosahedronGeometry(0.07, 0), black, 0, -0.06, 0.72));
+  const eyes = mesh(new THREE.IcosahedronGeometry(0.3, 1), white, 0, 0.12, 0.42);
+  eyes.scale.set(1.3, 1.05, 0.6);
+  head.add(eyes);
+  for (const s of [-1, 1]) {
+    head.add(mesh(new THREE.IcosahedronGeometry(0.09, 0), green, s * 0.13, 0.12, 0.6));
+    head.add(mesh(new THREE.IcosahedronGeometry(0.045, 0), black, s * 0.13, 0.12, 0.67));
+    const ear = mesh(new THREE.ConeGeometry(0.15, 0.4, 4), blue2, s * 0.32, 0.55, -0.05);
+    ear.rotation.z = -s * 0.35;
+    head.add(ear);
+  }
+  // Quills
+  const quillG = new THREE.ConeGeometry(0.24, 1.15, 5);
+  quillG.translate(0, 0.55, 0);
+  const quills: [number, number, number, number][] = [
+    [0, 0.35, 1.9, 0], [0, 0.0, 1.75, 0], [0, -0.32, 1.55, 0], [0.32, 0.18, 1.8, 0.45], [-0.32, 0.18, 1.8, -0.45], [0.28, -0.2, 1.6, 0.5], [-0.28, -0.2, 1.6, -0.5],
+  ];
+  for (const [x, y, rx, rz] of quills) {
+    const q = mesh(quillG, blue2, x, y, -0.25);
+    q.rotation.set(-rx, 0, rz);
+    head.add(q);
+  }
+  const bq = mesh(new THREE.ConeGeometry(0.18, 0.6, 4), blue, 0, 1.1, -0.45);
+  bq.rotation.x = -2.0;
+  body.add(bq);
+
+  const limb = (len: number, r: number, m: THREE.Material) => { const g = new THREE.CylinderGeometry(r, r, len, 5); g.translate(0, -len / 2, 0); return mesh(g, m); };
+  const mkArm = (s: number) => {
+    const g = new THREE.Group();
+    g.position.set(s * 0.5, 1.3, 0);
+    g.add(limb(0.55, 0.08, peach));
+    g.add(mesh(new THREE.IcosahedronGeometry(0.17, 0), white, 0, -0.6, 0));
+    const cuff = mesh(new THREE.TorusGeometry(0.11, 0.05, 4, 8), white, 0, -0.48, 0);
+    cuff.rotation.x = Math.PI / 2;
+    g.add(cuff);
+    body.add(g);
+    return g;
+  };
+  const mkLeg = (s: number) => {
+    const g = new THREE.Group();
+    g.position.set(s * 0.2, 0.62, 0);
+    g.add(limb(0.5, 0.09, blue));
+    const shoe = mesh(new THREE.IcosahedronGeometry(0.2, 1), red, 0, -0.52, 0.12);
+    shoe.scale.set(1.0, 0.75, 1.9);
+    g.add(shoe);
+    const strap = mesh(new THREE.BoxGeometry(0.34, 0.08, 0.14), white, 0, -0.44, 0.1);
+    g.add(strap);
+    body.add(g);
+    return g;
+  };
+  const armL = mkArm(-1), armR = mkArm(1), legL = mkLeg(-1), legR = mkLeg(1);
+
+  // spin ball
+  const ballG = new THREE.IcosahedronGeometry(0.85, 0);
+  const ball = mesh(ballG, blue, 0, 0.85, 0);
+  const spikes = new THREE.ConeGeometry(0.3, 0.7, 4);
+  for (let i = 0; i < 5; i++) {
+    const s = mesh(spikes, blue2, 0, Math.cos(i * 0.6 - 1.2) * 0.8, -Math.sin(i * 0.6 - 1.2) * 0.8 - 0.1);
+    s.position.set(0, Math.sin(i * 0.7) * 0.5, -0.75 + i * 0.02);
+    s.rotation.x = -1.3 - i * 0.35;
+    ball.add(s);
+  }
+  ball.visible = false;
+  root.add(ball);
+
+  const shield = new THREE.Mesh(new THREE.IcosahedronGeometry(1.5, 1), new THREE.MeshBasicMaterial({ color: "#5fd0ff", transparent: true, opacity: 0.25, wireframe: true }));
+  shield.position.y = 1.1;
+  shield.visible = false;
+  root.add(shield);
+  const aura = new THREE.Mesh(new THREE.ConeGeometry(1.2, 4, 8, 1, true), new THREE.MeshBasicMaterial({ color: "#8fdcff", transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
+  aura.rotation.x = -Math.PI / 2;
+  aura.position.set(0, 1.1, -1.2);
+  aura.visible = false;
+  root.add(aura);
+  return { root, body, ball, armL, armR, legL, legR, head, blueMats: [blue, blue2], shield, aura };
+}
+
+export function buildMotobug() {
+  const g = new THREE.Group();
+  const shell = mesh(new THREE.IcosahedronGeometry(0.9, 0), mat("#d8262e", { std: true }), 0, 1.0, 0);
+  shell.scale.set(1, 0.8, 1.2);
+  g.add(shell);
+  for (const s of [-1, 1]) g.add(mesh(new THREE.IcosahedronGeometry(0.2, 0), mat("#111"), s * 0.45, 1.35, 0.3));
+  g.add(mesh(new THREE.IcosahedronGeometry(0.35, 0), mat("#333"), 0, 0.95, 0.95));
+  const eye = mesh(new THREE.IcosahedronGeometry(0.15, 0), mat("#fff", { emissive: "#ff0", ei: 0.6 }), 0, 1.05, 1.2);
+  g.add(eye);
+  const wheel = mesh(new THREE.TorusGeometry(0.35, 0.15, 4, 8), mat("#222"), 0, 0.4, 0);
+  wheel.rotation.y = Math.PI / 2;
+  g.add(wheel);
+  g.name = "wheel";
+  return g;
+}
+
+export function buildBuzzer() {
+  const g = new THREE.Group();
+  const b = mesh(new THREE.CylinderGeometry(0.35, 0.55, 2.0, 6), mat("#2a2f8a", { std: true }), 0, 0, 0);
+  b.rotation.x = Math.PI / 2;
+  g.add(b);
+  const stripe = mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.4, 6), mat("#f2c200"), 0, 0, -0.3);
+  stripe.rotation.x = Math.PI / 2;
+  g.add(stripe);
+  g.add(mesh(new THREE.IcosahedronGeometry(0.45, 0), mat("#aaa", { std: true }), 0, 0.1, 1.1));
+  g.add(mesh(new THREE.IcosahedronGeometry(0.2, 0), mat("#f33", { emissive: "#f00", ei: 0.8 }), 0, 0.1, 1.5));
+  const stinger = mesh(new THREE.ConeGeometry(0.18, 0.8, 5), mat("#ddd"), 0, -0.4, -1.1);
+  stinger.rotation.x = 2.3;
+  g.add(stinger);
+  const wingM = new THREE.MeshBasicMaterial({ color: "#cfefff", transparent: true, opacity: 0.6, side: THREE.DoubleSide });
+  for (const s of [-1, 1]) {
+    const w = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.6), wingM);
+    w.position.set(s * 0.9, 0.45, 0);
+    w.rotation.x = -Math.PI / 2;
+    w.name = "wing";
+    g.add(w);
+  }
+  return g;
+}
+
+export function buildGuardian() {
+  const g = new THREE.Group();
+  const metal = mat("#8a93a6", { std: true });
+  const dark = mat("#3a3f4f", { std: true });
+  const red = mat("#ff3030", { emissive: "#ff2020", ei: 1 });
+  const torso = mesh(new THREE.BoxGeometry(7, 6, 5), metal, 0, 11, 0);
+  g.add(torso);
+  g.add(mesh(new THREE.BoxGeometry(7.4, 1, 5.4), dark, 0, 8.5, 0));
+  const head = mesh(new THREE.IcosahedronGeometry(2.2, 0), dark, 0, 15.5, 0.5);
+  g.add(head);
+  g.add(mesh(new THREE.BoxGeometry(2.6, 0.6, 0.6), red, 0, 15.8, 2.4));
+  const legs: THREE.Group[] = [];
+  for (const s of [-1, 1]) {
+    const leg = new THREE.Group();
+    leg.position.set(s * 2.4, 8, 0);
+    const l = mesh(new THREE.BoxGeometry(2, 8, 2.4), dark, 0, -4, 0);
+    leg.add(l);
+    leg.add(mesh(new THREE.BoxGeometry(3, 1.2, 4), metal, 0, -7.6, 0.6));
+    g.add(leg);
+    legs.push(leg);
+    const arm = mesh(new THREE.BoxGeometry(1.8, 7, 1.8), metal, s * 4.6, 10, 0);
+    arm.rotation.z = s * 0.15;
+    g.add(arm);
+    g.add(mesh(new THREE.IcosahedronGeometry(1.4, 0), dark, s * 5.2, 6.2, 0));
+  }
+  g.userData.legs = legs;
+  return g;
+}
+
+export function buildChao(color = "#9fd8ff") {
+  const g = new THREE.Group();
+  const body = mesh(new THREE.IcosahedronGeometry(0.45, 1), mat(color), 0, 0.5, 0);
+  body.scale.set(1, 0.9, 1);
+  g.add(body);
+  const head = mesh(new THREE.IcosahedronGeometry(0.5, 1), mat(color), 0, 1.15, 0.05);
+  head.scale.set(1.2, 1, 1);
+  g.add(head);
+  for (const s of [-1, 1]) {
+    g.add(mesh(new THREE.IcosahedronGeometry(0.08, 0), mat("#111"), s * 0.18, 1.2, 0.5));
+    const w = mesh(new THREE.ConeGeometry(0.15, 0.5, 4), mat("#fff"), s * 0.55, 0.8, -0.2);
+    w.rotation.z = s * 1.2;
+    g.add(w);
+  }
+  const orb = mesh(new THREE.IcosahedronGeometry(0.16, 0), mat("#ffe24a", { emissive: "#ffcc00", ei: 0.8 }), 0, 1.95, 0);
+  orb.name = "orb";
+  g.add(orb);
+  return g;
+}
+
+export function buildNPC(kind: "tails" | "knuckles" | "amy") {
+  const g = new THREE.Group();
+  const main = kind === "tails" ? "#f6a21c" : kind === "knuckles" ? "#d8262e" : "#ff8fc3";
+  const m = mat(main);
+  const peach = mat("#f5c48e");
+  const t = mesh(new THREE.IcosahedronGeometry(0.5, 1), m, 0, 1.0, 0);
+  g.add(t);
+  g.add(mesh(new THREE.IcosahedronGeometry(0.34, 1), kind === "amy" ? mat("#e0203a") : kind === "tails" ? mat("#fff") : peach, 0, 0.95, 0.22));
+  g.add(mesh(new THREE.IcosahedronGeometry(0.6, 1), m, 0, 1.85, 0));
+  const muz = mesh(new THREE.IcosahedronGeometry(0.3, 1), kind === "tails" ? mat("#fff") : peach, 0, 1.7, 0.44);
+  muz.scale.set(1.1, 0.8, 0.8);
+  g.add(muz);
+  const eyes = mesh(new THREE.IcosahedronGeometry(0.28, 1), mat("#fff"), 0, 1.95, 0.42);
+  eyes.scale.set(1.3, 1, 0.6);
+  g.add(eyes);
+  for (const s of [-1, 1]) {
+    g.add(mesh(new THREE.IcosahedronGeometry(0.08, 0), mat(kind === "knuckles" ? "#8a2be2" : "#2a7a2a"), s * 0.13, 1.95, 0.6));
+    const ear = mesh(new THREE.ConeGeometry(0.18, 0.5, 4), m, s * 0.35, 2.45, 0);
+    g.add(ear);
+    const leg = mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.5, 5), kind === "tails" ? m : peach, s * 0.2, 0.4, 0);
+    g.add(leg);
+    const shoe = mesh(new THREE.IcosahedronGeometry(0.2, 1), mat(kind === "knuckles" ? "#1fa84a" : "#e01b24"), s * 0.2, 0.12, 0.12);
+    shoe.scale.set(1, 0.75, 1.8);
+    g.add(shoe);
+    const hand = mesh(new THREE.IcosahedronGeometry(kind === "knuckles" ? 0.3 : 0.17, 0), mat("#fff"), s * 0.62, 0.8, 0.1);
+    g.add(hand);
+  }
+  if (kind === "tails") {
+    for (const s of [-1, 1]) {
+      const tail = mesh(new THREE.ConeGeometry(0.3, 1.4, 5), m, s * 0.3, 0.9, -0.8);
+      tail.rotation.x = -1.9; tail.rotation.z = s * 0.3;
+      tail.name = "tail";
+      g.add(tail);
+    }
+  } else if (kind === "knuckles") {
+    for (let i = 0; i < 4; i++) {
+      const d = mesh(new THREE.ConeGeometry(0.2, 1.4, 5), m, (i - 1.5) * 0.25, 1.5 - i * 0.05, -0.5);
+      d.rotation.x = -2.5;
+      g.add(d);
+    }
+  } else {
+    const skirt = mesh(new THREE.ConeGeometry(0.65, 0.6, 7), mat("#e0203a"), 0, 0.65, 0);
+    g.add(skirt);
+    g.add(mesh(new THREE.TorusGeometry(0.5, 0.06, 4, 10), mat("#e0203a"), 0, 2.3, 0));
+  }
+  return g;
+}
+
+// Shared geometries for instanced / repeated props
+export const GEO = {
+  ring: new THREE.TorusGeometry(0.7, 0.14, 5, 12),
+  spring: (() => { const g = new THREE.CylinderGeometry(0.9, 1.1, 0.5, 8); g.translate(0, 0.25, 0); return g; })(),
+  springBase: (() => { const g = new THREE.CylinderGeometry(1.1, 1.1, 0.6, 8); g.translate(0, -0.1, 0); return g; })(),
+  coil: new THREE.CylinderGeometry(0.6, 0.6, 0.6, 6),
+};
+
+export function buildSpring(color = "#e8262e") {
+  const g = new THREE.Group();
+  const coil = mesh(GEO.coil, mat("#bbb", { std: true }), 0, 0.3, 0);
+  g.add(coil);
+  const base = mesh(GEO.springBase, mat("#333"), 0, 0, 0);
+  g.add(base);
+  const top = mesh(GEO.spring, mat(color, { std: true }), 0, 0.5, 0);
+  top.name = "top";
+  g.add(top);
+  g.add(mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.05, 8), mat("#ffd400"), 0, 1.02, 0));
+  return g;
+}
+
+export function buildMonitor(icon: string) {
+  const g = new THREE.Group();
+  g.add(mesh(new THREE.BoxGeometry(1.6, 1.6, 1.6), mat("#cfd6de", { std: true }), 0, 0.8, 0));
+  const scr = mesh(new THREE.BoxGeometry(1.2, 1.0, 1.7), mat(icon, { emissive: icon, ei: 0.5 }), 0, 0.9, 0);
+  g.add(scr);
+  const scr2 = mesh(new THREE.BoxGeometry(1.7, 1.0, 1.2), mat(icon, { emissive: icon, ei: 0.5 }), 0, 0.9, 0);
+  g.add(scr2);
+  return g;
+}
+
+export function buildStarPost() {
+  const g = new THREE.Group();
+  g.add(mesh(new THREE.CylinderGeometry(0.12, 0.15, 3, 6), mat("#2b56d8"), 0, 1.5, 0));
+  g.add(mesh(new THREE.CylinderGeometry(0.4, 0.5, 0.3, 6), mat("#333"), 0, 0.15, 0));
+  const ball = mesh(new THREE.IcosahedronGeometry(0.35, 1), mat("#3d7bff", { emissive: "#1d4bff", ei: 0.4 }), 0, 3.3, 0);
+  ball.name = "ball";
+  g.add(ball);
+  return g;
+}
+
+export function buildEmerald(color: string) {
+  const g = new THREE.Group();
+  const e = mesh(new THREE.OctahedronGeometry(1.1, 0), new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.7, flatShading: true, metalness: 0.2, roughness: 0.1, transparent: true, opacity: 0.92 }), 0, 0, 0);
+  e.scale.set(1, 1.4, 1);
+  g.add(e);
+  const glow = new THREE.Mesh(new THREE.IcosahedronGeometry(2, 1), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.15, depthWrite: false, blending: THREE.AdditiveBlending }));
+  g.add(glow);
+  return g;
+}
+
+export function buildCage() {
+  const g = new THREE.Group();
+  const m = mat("#555b66", { std: true });
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2;
+    g.add(mesh(new THREE.CylinderGeometry(0.1, 0.1, 5, 4), m, Math.cos(a) * 2, 1, Math.sin(a) * 2));
+  }
+  g.add(mesh(new THREE.CylinderGeometry(2.3, 2.3, 0.4, 10), m, 0, 3.6, 0));
+  g.add(mesh(new THREE.CylinderGeometry(2.3, 2.3, 0.4, 10), m, 0, -1.5, 0));
+  return g;
+}
+
+export function buildRedRing() {
+  const g = new THREE.Group();
+  g.add(mesh(new THREE.TorusGeometry(1.3, 0.25, 6, 16), mat("#ff2040", { std: true, emissive: "#ff0030", ei: 0.6 }), 0, 0, 0));
+  const star = new THREE.Shape();
+  for (let i = 0; i < 10; i++) {
+    const r = i % 2 ? 0.35 : 0.8, a = (i / 10) * Math.PI * 2 + Math.PI / 2;
+    if (i === 0) star.moveTo(Math.cos(a) * r, Math.sin(a) * r); else star.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+  }
+  const sg = new THREE.ExtrudeGeometry(star, { depth: 0.15, bevelEnabled: false });
+  sg.translate(0, 0, -0.075);
+  g.add(mesh(sg, mat("#ff3050", { emissive: "#ff0030", ei: 0.8 }), 0, 0, 0));
+  return g;
+}
+
+export function buildDashPanel() {
+  const g = new THREE.Group();
+  g.add(mesh(new THREE.BoxGeometry(3.2, 0.2, 4.4), mat("#333"), 0, 0.1, 0, false));
+  const arrowShape = new THREE.Shape();
+  arrowShape.moveTo(0, 1.2); arrowShape.lineTo(1.2, -0.2); arrowShape.lineTo(0.5, -0.2); arrowShape.lineTo(0.5, -1.2); arrowShape.lineTo(-0.5, -1.2); arrowShape.lineTo(-0.5, -0.2); arrowShape.lineTo(-1.2, -0.2); arrowShape.closePath();
+  const ag = new THREE.ShapeGeometry(arrowShape);
+  const a = new THREE.Mesh(ag, new THREE.MeshBasicMaterial({ color: "#ffd400" }));
+  a.rotation.x = -Math.PI / 2;
+  a.position.y = 0.22;
+  a.name = "arrow";
+  g.add(a);
+  return g;
+}
+
+export function buildDashRing(color = "#ffcc00") {
+  const g = new THREE.Group();
+  g.add(mesh(new THREE.TorusGeometry(3, 0.35, 6, 20), mat(color, { std: true, emissive: color, ei: 0.4 }), 0, 0, 0));
+  const inner = new THREE.Mesh(new THREE.CircleGeometry(2.7, 20), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.18, side: THREE.DoubleSide, depthWrite: false }));
+  g.add(inner);
+  return g;
+}
+
+export function buildBumper() {
+  const g = new THREE.Group();
+  g.add(mesh(new THREE.CylinderGeometry(2, 2.2, 2.5, 10), mat("#e8262e", { std: true }), 0, 1.25, 0));
+  g.add(mesh(new THREE.CylinderGeometry(2.3, 2.3, 0.5, 10), mat("#fff", { std: true }), 0, 1.25, 0));
+  const star = mesh(new THREE.IcosahedronGeometry(0.8, 0), mat("#ffd400", { emissive: "#ffaa00", ei: 0.6 }), 0, 2.8, 0);
+  star.name = "star";
+  g.add(star);
+  return g;
+}
+
+export function buildBalloon(color: string) {
+  const g = new THREE.Group();
+  const b = mesh(new THREE.IcosahedronGeometry(1.1, 1), mat(color, { std: true }), 0, 0, 0);
+  b.scale.set(1, 1.2, 1);
+  g.add(b);
+  g.add(mesh(new THREE.ConeGeometry(0.2, 0.3, 5), mat(color), 0, -1.4, 0));
+  return g;
+}
+
+export function buildFan() {
+  const g = new THREE.Group();
+  g.add(mesh(new THREE.CylinderGeometry(2.6, 2.8, 0.8, 10), mat("#5a6070", { std: true }), 0, 0.4, 0));
+  const blades = new THREE.Group();
+  blades.name = "blades";
+  for (let i = 0; i < 4; i++) {
+    const b = mesh(new THREE.BoxGeometry(4.4, 0.1, 0.8), mat("#ccd"), 0, 0.9, 0);
+    b.rotation.y = (i / 4) * Math.PI;
+    blades.add(b);
+  }
+  g.add(blades);
+  const col = new THREE.Mesh(new THREE.CylinderGeometry(2.5, 2.5, 30, 12, 1, true), new THREE.MeshBasicMaterial({ color: "#bff", transparent: true, opacity: 0.08, side: THREE.DoubleSide, depthWrite: false }));
+  col.position.y = 15;
+  g.add(col);
+  return g;
+}
+
+export function buildGlyph() {
+  const g = new THREE.Group();
+  g.add(mesh(new THREE.CylinderGeometry(1.2, 1.6, 4, 6), mat("#6d7a8c"), 0, 2, 0));
+  const rune = mesh(new THREE.OctahedronGeometry(0.7, 0), mat("#66ffe0", { emissive: "#22ffcc", ei: 0.9 }), 0, 5, 0);
+  rune.name = "rune";
+  g.add(rune);
+  return g;
+}
+
+export function buildTrialStart(color = "#ffcc00") {
+  const g = new THREE.Group();
+  g.add(mesh(new THREE.CylinderGeometry(3, 3.4, 0.6, 12), mat("#333"), 0, 0.3, 0));
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(2.5, 2.5, 18, 12, 1, true), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.25, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
+  beam.position.y = 9;
+  g.add(beam);
+  const icon = mesh(new THREE.TorusGeometry(1.2, 0.25, 6, 16), mat(color, { emissive: color, ei: 0.8 }), 0, 3, 0);
+  icon.name = "icon";
+  g.add(icon);
+  return g;
+}
+
+export function buildGate() {
+  const g = new THREE.Group();
+  const m = new THREE.MeshBasicMaterial({ color: "#3fe0ff", transparent: true, opacity: 0.8 });
+  const t = new THREE.Mesh(new THREE.TorusGeometry(6, 0.3, 6, 24), m);
+  t.position.y = 5;
+  g.add(t);
+  return g;
+}
+
+export function buildTree(kind: number) {
+  // returns geometries for instancing: [trunkGeo, leavesGeo]
+  if (kind === 0) {
+    const trunk = new THREE.CylinderGeometry(0.4, 0.6, 4, 5); trunk.translate(0, 2, 0);
+    const leaves = new THREE.ConeGeometry(3, 7, 6); leaves.translate(0, 7, 0);
+    return [trunk, leaves];
+  } else if (kind === 1) {
+    const trunk = new THREE.CylinderGeometry(0.5, 0.7, 5, 5); trunk.translate(0, 2.5, 0);
+    const leaves = new THREE.IcosahedronGeometry(3.4, 0); leaves.translate(0, 7, 0);
+    return [trunk, leaves];
+  } else {
+    // palm
+    const trunk = new THREE.CylinderGeometry(0.35, 0.55, 9, 5); trunk.translate(0, 4.5, 0);
+    const leaves = new THREE.ConeGeometry(4, 1.5, 7); leaves.translate(0, 9.3, 0);
+    return [trunk, leaves];
+  }
+}
