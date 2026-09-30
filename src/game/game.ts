@@ -978,15 +978,10 @@ export class Game {
     obj.position.set(u.x, u.y, u.z);
     this.scene.add(obj);
     this.unitObjs.set(u.id, obj);
-    // A robot hauling a stolen emerald carries it visibly on top.
-    if (soc.eggmanEmeralds.length && soc.eggmanCarrying && !obj.getObjectByName("carriedEmerald")) {
-      const gem = M.buildEmerald(EM_COLORS[soc.eggmanEmeralds[0] % 7]);
-      gem.scale.setScalar(0.55);
-      gem.position.y = u.kind === "eggcarrier" ? 30 : u.kind === "eggtank" ? 11 : u.kind === "robot" ? 9 : 5;
-      gem.name = "carriedEmerald";
-      obj.add(gem);
-      this.notice(`🥚 The ${def.name} is visibly carrying a captured Chaos Emerald — shoot it down to take it back!`, "#ff8a65");
-    }
+    // RESTORE v17 (deep audit v10→v11): v11 hung a gem on EVERY unit spawned while
+    // Eggman was "carrying" — decoy gems everywhere, and shooting any of them pulled
+    // a real emerald out of the base vault. Since v12 the ONE courier gets its gem
+    // at pickup (hunt arrival / shrine steal), so no spawn-time gem is needed.
     soc.raidAlert = `${def.name} inbound on ${NPC_META[target as NPCId]?.name ?? target}`;
     this.notice(`${def.icon} ${def.name} launched at ${NPC_META[target as NPCId]?.name ?? target}.`, "#ff8a65");
     addWorldEvent(soc, `Eggman sent a ${def.name} against ${NPC_META[target as NPCId]?.name ?? target}.`);
@@ -1395,7 +1390,9 @@ export class Game {
       const homes = soc.structures.filter((s) => s.kind === "house" && s.owner !== "eggman");
       if (soc.lowProfile) {
         for (const st of [...this.structs]) {
-          if (st.s.owner !== "eggman" || st.s.kind === "base") continue;
+          // His villa is a home, not a provocation — v11 used to make him demolish
+          // his own house whenever a neighbour lived within 160u (deep audit v10→v11).
+          if (st.s.owner !== "eggman" || st.s.kind === "base" || st.s.kind === "house") continue;
           if (homes.some((h) => Math.hypot(h.x - st.s.x, h.z - st.s.z) < 160)) {
             this.notice(`🏭 Eggman abandoned the ${STRUCTURES[st.s.kind as keyof typeof STRUCTURES].name} — too close to someone's home.`, "#c9a06a");
             this.damageStructure(st, 9999, false);
@@ -1476,15 +1473,10 @@ export class Game {
       if (st.s.kind === "factory" && this.frame % 12 === 0) {
         this.burst(st.s.x + ((st.s.id * 7) % 11) - 5, st.s.y + def.h + 7, st.s.z - 4, 2, "#6f747d", 3, -1);
       }
-      if (st.s.kind === "house" && st.s.owner === "eggman") {
-        // Eggman no longer keeps a house — remove it if an old save has one.
-        this.scene.remove(st.obj);
-        st.colliders.forEach((c) => grid.remove(c));
-        this.structs = this.structs.filter((x) => x !== st);
-        soc.structures = soc.structures.filter((x) => x.id !== st.s.id);
-        this.notice("🏭 Eggman moved out of his villa into the base permanently.", "#ff8a65");
-        continue;
-      }
+      // RESTORE v17 (deep audit v10→v11): v11 auto-demolished Eggman's villa here
+      // while the dialog still SOLD it ("Even a tyrant deserves a hot tub!", 6 parts)
+      // and the house-production table still lists eggman → badnikcore. The offer and
+      // the economy expect the villa, so the contradictory migration is gone.
       // RESTORE v17 (Г3): the hangar roof no longer vanishes — inside, it fades to a
       // ghost so the ceiling stays visible while the camera can still see Sonic.
       // The gate slides up automatically when Sonic approaches the doorway.
@@ -2255,6 +2247,19 @@ export class Game {
     this.playerStrikes(dt);
     this.updatePlaneBombs(dt);
     if (this.frame % 20 === 0) this.updateQuest();
+    // RESTORE v17 (deep audit v10→v11): v11 switched pickups to carried/banked and
+    // silently dropped the "All 7 Emeralds" celebration and the allEmeraldsTime stat.
+    if (this.frame % 120 === 0 && !this.save.stats.allEmeraldsTime) {
+      const soc7 = this.save.social;
+      const owned7 = new Set([...soc7.carriedEmeralds, ...(soc7.bankEmeralds ?? []),
+        ...this.save.emeralds.map((v, i) => v ? i : -1).filter((i) => i >= 0)]).size;
+      if (owned7 === 7) {
+        this.save.stats.allEmeraldsTime = this.save.stats.playTime;
+        this.toast("All 7 Emeralds! Press X with 50 rings to go SUPER!", "#ffd23a", true);
+        this.toast(`All-Emeralds time: ${fmtTime(this.save.stats.playTime)}`, "#ffffff", true);
+        this.persist();
+      }
+    }
     this.findHomingTarget();
     this.checkWorldBounds();
     this.updatePrompts();
