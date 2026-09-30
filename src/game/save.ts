@@ -72,6 +72,20 @@ export const MISSIONS: Mission[] = [
 ];
 const KEY = "lowpoly-sonic-emerald-plains-v1";
 
+// RESTORE v17: сейв как файл — для переноса между превью/file:// и для отправки
+// владельцем в чат (воспроизведение багов на точной копии его мира).
+export function exportSaveText(): string | null {
+  try { return localStorage.getItem(KEY); } catch { return null; }
+}
+export function importSaveText(text: string): boolean {
+  try {
+    const j = JSON.parse(text);
+    if (!j || typeof j !== "object" || !("emeralds" in j) || !("social" in j)) return false;
+    localStorage.setItem(KEY, text);
+    return true;
+  } catch { return false; }
+}
+
 export function defaultSave(): SaveData {
   return {
     emeralds: Array(7).fill(false), redRings: Array(20).fill(false), chao: Array(12).fill(false), glyphs: Array(8).fill(false), towers: Array(4).fill(false),

@@ -4,7 +4,7 @@ import { HUD } from "./components/HUD";
 import { L } from "./game/layout";
 import { fmtTime } from "./game/utils";
 import { audio } from "./game/audio";
-import { MISSIONS } from "./game/save";
+import { MISSIONS , exportSaveText, importSaveText } from "./game/save";
 import { ALL_NPCS, NPC_META, getDynamicTitle } from "./game/social";
 import { TOTAL_LINES, TOTAL_ACTIONS, TOTAL_MECH_ACTIONS } from "./game/game";
 
@@ -141,6 +141,29 @@ export default function App() {
                 <button onClick={() => { game.warpTo(L.start[0], L.start[2], "Emerald Plaza"); resume(); }} className="rounded-xl bg-white/10 py-2 font-bold hover:bg-white/20">Warp to Emerald Plaza</button>
                 {game.challenge && <button onClick={() => { game.abortChallenge(); resume(); }} className="rounded-xl bg-red-500/60 py-2 font-bold hover:bg-red-500/80">Abort Challenge</button>}
                 <button onClick={() => { setScreen("title"); }} className="rounded-xl bg-white/10 py-2 font-bold hover:bg-white/20">Title Screen</button>
+                {/* RESTORE v17: перенос сейва файлом (между превью/file:// и для баг-репортов) */}
+                <div className="grid grid-cols-2 gap-2">
+                  <button onClick={() => {
+                    (game as unknown as { persist?: () => void }).persist?.();
+                    const txt = exportSaveText();
+                    if (!txt) return;
+                    const blob = new Blob([txt], { type: "application/json" });
+                    const a = document.createElement("a");
+                    a.href = URL.createObjectURL(blob);
+                    a.download = "sonic-save.json";
+                    a.click();
+                    URL.revokeObjectURL(a.href);
+                  }} className="rounded-xl bg-emerald-500/20 py-2 font-bold hover:bg-emerald-500/30">💾 Export Save</button>
+                  <button onClick={() => document.getElementById("save-import-input")?.click()} className="rounded-xl bg-sky-500/20 py-2 font-bold hover:bg-sky-500/30">📂 Import Save</button>
+                  <input id="save-import-input" type="file" accept=".json,application/json" className="hidden" onChange={(ev) => {
+                    const f = ev.target.files?.[0];
+                    if (!f) return;
+                    f.text().then((txt) => {
+                      if (importSaveText(txt)) window.location.reload();
+                      else alert("Not a valid Sonic save file.");
+                    });
+                  }} />
+                </div>
               </div>
             )}
 
