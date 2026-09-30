@@ -446,9 +446,12 @@ export function superTree(id: string, aff: number, ctx: SuperCtx): Act[] {
   if (id === "tails" && ctx.war === "war") out.push(["🕊️ Negotiate a truce with Eggman", "I'll talk to the Doctor. He owes me a favor... and a wrench.", "TRUCE a+15 s+600"]);
 
   // ---- TIME ----
-  if (id === "silver" && ctx.raidFlags.length > 0) {
-    const last = ctx.raidFlags[ctx.raidFlags.length - 1];
-    out.push([`⏪ Undo: ${last}`, "Concentrating... the timeline folds back! As if it never happened!", "REVERT a+10 !"]);
+  // RESTORE (обзор): в откат Сильвера попадают только ЧЕЛОВЕКОЧИТАЕМЫЕ деяния
+  // («destroyed/wrecked the …»), а не технические флаги вроде mig:chili.
+  if (id === "silver" && ctx.raidFlags.some((f) => f.startsWith("destroyed the") || f.startsWith("wrecked the"))) {
+    const deeds = ctx.raidFlags.filter((f) => f.startsWith("destroyed the") || f.startsWith("wrecked the"));
+    const last = deeds[deeds.length - 1];
+    out.push([`⏪ Undo: you ${last}`, "Concentrating... the timeline folds back! As if it never happened!", "REVERT a+10 !"]);
     out.push(["⏩ Show me the consequences instead", "Careful what you wish for... look what it caused!", "a+6 s+300"]);
   }
 

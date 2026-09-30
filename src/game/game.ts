@@ -50,6 +50,7 @@ interface Ent {
   stuckT?: number;   // only a genuinely stuck character may teleport home
   greetCd?: number;  // пауза между приветствиями при подходе игрока
   barkPause?: number; // тишина между репликами над головой
+  policySteerT?: number; // кадры, когда NPC ведёт emerald-политика (не патруль)
 }
 interface Particle { x: number; y: number; z: number; vx: number; vy: number; vz: number; life: number; max: number; size: number; c: THREE.Color; grav: number }
 interface Spill { pos: THREE.Vector3; vel: THREE.Vector3; life: number; alive: boolean; lost: boolean }
@@ -498,6 +499,11 @@ export class Game {
       this.addRings(30);
       this.giveItem("parts", Math.max(1, Math.floor(def.parts / 2)));
       this.spawnSpill(new THREE.Vector3(st.s.x, st.s.y + 2, st.s.z), 12, false);
+      if (!def.hostile) {
+        const socW = this.save.social;
+        const wf = `wrecked the ${def.name}`;
+        if (!socW.raidFlags.includes(wf)) socW.raidFlags.push(wf); // для отката Сильвером
+      }
       if (def.hostile) {
         const soc = this.save.social;
         // RESTORE v17 (audit step 4): the "Demolition Day" achievement checks for a
@@ -985,6 +991,10 @@ export class Game {
       const npc = this.ents.find((e) => e.npcId === job.owner);
       if (!npc || npc.dueling) continue;
       if (this.dialog?.npc === npc) continue; // разговор важнее стройки — стоит и слушает
+      if (Math.hypot(npc.pos.x - this.p.x, npc.pos.z - this.p.z) < 6.5) {
+        npc.obj.rotation.y += angleDiff(npc.obj.rotation.y, Math.atan2(this.p.x - npc.pos.x, this.p.z - npc.pos.z)) * Math.min(1, dt * 8);
+        continue; // притормозил поздороваться по пути на стройку
+      }
       const dx = job.x - npc.pos.x, dz = job.z - npc.pos.z, d = Math.hypot(dx, dz);
       if (d > 5) {
         const speed = job.owner === "eggman" ? 18 : 11;
@@ -1914,6 +1924,7 @@ export class Game {
       },
       build: (kind: string, owner: string) => this.buildStructure(kind, owner),
       structs: () => this.structs.map((st) => ({ kind: st.s.kind, owner: st.s.owner, x: st.s.x, y: st.s.y, z: st.s.z })),
+      paths,
     };
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -2644,8 +2655,11 @@ export class Game {
         const bankX = L.shrine[0], bankZ = L.shrine[2];
         const dist = Math.hypot(npc.pos.x - bankX, npc.pos.z - bankZ);
         if (dist > 10) {
-          npc.pos.x += (bankX - npc.pos.x) / dist * spd(owner) * 0.5 * dt;
-          npc.pos.z += (bankZ - npc.pos.z) / dist * spd(owner) * 0.5 * dt;
+          npc.policySteerT = 0.25; // патруль/роам в этот кадр не вмешиваются
+          if (Math.hypot(npc.pos.x - this.p.x, npc.pos.z - this.p.z) > 6.5) {
+            npc.pos.x += (bankX - npc.pos.x) / dist * spd(owner) * 0.5 * dt;
+            npc.pos.z += (bankZ - npc.pos.z) / dist * spd(owner) * 0.5 * dt;
+          }
           npc.obj.rotation.y = Math.atan2(bankX - npc.pos.x, bankZ - npc.pos.z);
         } else {
           delete soc.npcEmeralds[emStr];
@@ -2897,6 +2911,12 @@ export class Game {
   // Eggman is too proud to warp. He only teleports as an emergency when stuck.
   private escortWalk(npc: Ent, tx: number, tz: number, speed: number, dt: number) {
     if (this.dialog?.npc === npc) return false; // собеседник не убегает
+    // RESTORE (обзор): идущий NPC ПРИОСТАНАВЛИВАЕТСЯ и поворачивается к близкому
+    // Сонику (приветствие над головой сработает само), потом продолжает путь.
+    if (npc.npcId && !npc.dueling && Math.hypot(npc.pos.x - this.p.x, npc.pos.z - this.p.z) < 6.5) {
+      npc.obj.rotation.y += angleDiff(npc.obj.rotation.y, Math.atan2(this.p.x - npc.pos.x, this.p.z - npc.pos.z)) * Math.min(1, dt * 8);
+      return false;
+    }
     const dx = tx - npc.pos.x, dz = tz - npc.pos.z, d = Math.hypot(dx, dz) || 1;
     if (d < 3) return true;
     const before = npc.pos.x + npc.pos.z;
@@ -3423,7 +3443,9 @@ export class Game {
       const dx = this.p.x - w.cx, dz = this.p.z - w.cz;
       const dn = dx * w.nx + dz * w.nz;
       if (Math.abs(dn) > 2.2) continue;
-      if (this.p.y < w.yBot + 1.6) continue;                    // нижний проход/вход свободен
+      // Пеший у ЗЕМЛИ всегда свободен (вход, трек, проход под боковыми дугами);
+      // стена ловит только попытку пройти СКВОЗЬ ленту на её высоте.
+      if (this.p.y - Math.max(heightAt(this.p.x, this.p.z), 0) < 1.7) continue;
       const ax = dx - w.nx * dn, az = dz - w.nz * dn;           // проекция в плоскость
       const rho = Math.hypot(Math.hypot(ax, az), this.p.y - w.cy); // радиус в плоскости кольца
       if (Math.abs(rho - w.r) > 2.3) continue;                  // не у ленты — свободно (в т.ч. дырка)
@@ -3442,11 +3464,23 @@ export class Game {
     for (const path of paths) {
       if (path.kind === "loop") {
         if (!this.grounded || sp < 18) continue;
+        // RESTORE (обзор): вход в петлю с ОБЕИХ сторон.
         const d0 = path.pts[0].distanceTo(this.p);
         if (d0 < 12) {
           for (let i = 0; i < 12; i++) {
             if (path.pts[i].distanceTo(this.p) < 3.2 && this.vel.dot(path.tan[i]) / sp > 0.6) {
-              this.state = "loop"; this.rail = path; this.railS = i * path.step(); this.railSpeed = Math.max(sp, 38); this.rolling = false;
+              this.state = "loop"; this.rail = path; this.loopDir = 1; this.railS = i * path.step(); this.railSpeed = Math.max(sp, 38); this.rolling = false;
+              return;
+            }
+          }
+        }
+        const nL = path.pts.length;
+        const dEnd = path.pts[nL - 1].distanceTo(this.p);
+        if (dEnd < 14) {
+          for (let j = nL - 14; j < nL; j++) {
+            // выход петли смещён вбок (спираль) — обратный захват чуть шире
+            if (path.pts[j].distanceTo(this.p) < 4.6 && this.vel.dot(path.tan[j]) / sp < -0.6) {
+              this.state = "loop"; this.rail = path; this.loopDir = -1; this.railS = j * path.step(); this.railSpeed = Math.max(sp, 38); this.rolling = false;
               return;
             }
           }
@@ -3493,13 +3527,14 @@ export class Game {
     this.jumpCount = 1; this.ball = true; this.grounded = false;
     audio.play("jump");
   }
+  loopDir = 1; // RESTORE (обзор): петлю можно пробегать в обе стороны
   private loopStep(h: number) {
     const path = this.rail!;
-    this.railS += this.railSpeed * h;
+    this.railS += this.railSpeed * h * this.loopDir;
     path.sample(this.railS, this.p, this.railTan, this.railUp);
     this.normal.copy(this.railUp);
-    this.vel.copy(this.railTan).multiplyScalar(this.railSpeed);
-    if (this.railS >= path.length - 0.5) {
+    this.vel.copy(this.railTan).multiplyScalar(this.railSpeed * this.loopDir);
+    if (this.loopDir < 0 ? this.railS <= 0.5 : this.railS >= path.length - 0.5) {
       this.state = "normal"; this.rail = null; this.detachCd = 0.3; this.grounded = true; this.normal.set(0, 1, 0);
       this.vel.y = 0;
       this.p.y = groundAt(this.p.x, this.p.z, this.p.y + 1, false).h;
@@ -4860,8 +4895,9 @@ export class Game {
       }
       if (tk === "REVERT") {
         const soc2 = this.save.social;
-        const what = soc2.raidFlags.find((f) => !f.startsWith("promise:"));
-        soc2.raidFlags = soc2.raidFlags.filter((f) => f !== what);
+        const deeds = soc2.raidFlags.filter((f) => f.startsWith("destroyed the") || f.startsWith("wrecked the"));
+        const what = deeds[deeds.length - 1];
+        if (what) { const ix = soc2.raidFlags.lastIndexOf(what); soc2.raidFlags.splice(ix, 1); }
         // Truly undo the last destruction: restore the exact structure, in place, full HP.
         const ld = soc2.lastDestroyed;
         if (ld) {
@@ -5614,7 +5650,9 @@ export class Game {
         this.rebuildLevel(id);
       }
       audio.play("talk");
-      this.renderDialog(npc, a[1] || "…", a[0]);
+      // RESTORE (обзор): пустой ответ больше не «…» — персонаж отвечает в характере.
+      const fbPool = VOICE[id]?.yes ?? ["Done.", "Alright."];
+      this.renderDialog(npc, a[1] || fbPool[(a[0].length + this.save.social.seen.length) % fbPool.length], a[0]);
       return;
     }
     this.legacyAction(act);
@@ -6470,6 +6508,7 @@ export class Game {
         case "trial": case "blitz": { const ic = e.obj.getObjectByName("icon"); if (ic) ic.rotation.y += dt * 2; e.obj.visible = !this.challenge; break; }
         case "checkpoint": { if (e.timer > 0) { e.timer -= dt; const b = e.obj.getObjectByName("ball"); if (b) b.parent!.rotation.y += dt * 20; } break; }
         case "npc": {
+          if ((e.policySteerT ?? 0) > 0) { e.policySteerT! -= dt; break; } // ведёт emerald-политика
           // RESTORE v17 (обзор): собеседник останавливается и смотрит на Соника —
           // никакого убегания посреди разговора.
           if (this.dialog?.npc === e) {
