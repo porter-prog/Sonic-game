@@ -46,3 +46,14 @@ Eggman will keep his emeralds at the base to speed up robot making at base and a
 master emerald can be also stolen by eggman to give him super boost in making robots +500% or for powering up cannon on eggcarrier, but its VERY risky for eggman as he will atract attention of knuckels and rouge to himself, and maybe even sonic too.
 if eggman not powerfull enough he will try to keep low profile and don't attack characters, and don't build close enouge for characters homes,
 ```
+
+
+---
+
+# Промпт v2 (gemini flash: диалоги и действия) — + ABSOLUTE-MAXIMUM MODE
+
+```
+it was great game, i finished everything in 1 hour, continue working on the game make it more alive, add more sonic characters, more interactions, add multiple ways of interacting with characters, like beat knukcles' ass, or marry amy and then get divorce, or kick shadow's ass, or say that you like him and get sonadow, or steal master emerald form knuckles, or trick knuckles, or unite with eggman against any one else, etc.
+
+focus on diferent intecations and different dialogs options, make the world truly real and alive with endless posibilites and mechanics, and diferent small storys, or big ones. make thousands of dialogs lines(don't make lines big, so player don't drown in reading) and hundreds of interactions with each character. Make also other characters react to player actions and desicions, and interact with the world, player or other characters, or react to actions of other characters, or things hapening in the world.
+```
