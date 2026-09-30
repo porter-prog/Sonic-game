@@ -122,6 +122,7 @@ export interface SocialSave {
   npcRings: Record<NPCId, number>;
   bankPledges: string[];        // NPCs who promised to walk their emerald to the shrine
   eggmanTactic: "cluster" | "spread" | "remote"; // стратегия размещения построек
+  cagedEmeralds: { em: number; x: number; z: number }[]; // полевые клетки роботов с камнями
   tacticLosses: number;         // потери зданий при текущей тактике
   baseProduction: Record<string, number>;
   factoryProduction: Record<string, number>;
@@ -237,6 +238,7 @@ export function defaultSocial(): SocialSave {
     baseProduction: {},
     bankPledges: [],
     eggmanTactic: "cluster",
+    cagedEmeralds: [],
     tacticLosses: 0,
     factoryProduction: {},
   };

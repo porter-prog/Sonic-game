@@ -835,6 +835,21 @@ export function buildRedRing() {
   return g;
 }
 
+export function buildSealRing(color = "#ffd23a") {
+  const g = new THREE.Group();
+  const ring = mesh(new THREE.TorusGeometry(2.7, 0.14, 6, 22), mat(color, { emissive: color, ei: 0.55 }), 0, 0.12, 0);
+  ring.rotation.x = -Math.PI / 2; ring.name = "sealRing";
+  g.add(ring);
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(2.5, 22), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.14, side: THREE.DoubleSide, depthWrite: false }));
+  disc.rotation.x = -Math.PI / 2; disc.position.y = 0.1;
+  g.add(disc);
+  for (let i = 0; i < 4; i++) {
+    const a = i * Math.PI / 2;
+    g.add(mesh(new THREE.ConeGeometry(0.22, 0.9, 5), mat(color, { emissive: color, ei: 0.4 }), Math.cos(a) * 2.7, 0.45, Math.sin(a) * 2.7));
+  }
+  return g;
+}
+
 export function buildDashPanel() {
   const g = new THREE.Group();
   g.add(mesh(new THREE.BoxGeometry(3.2, 0.2, 4.4), mat("#333"), 0, 0.1, 0, false));

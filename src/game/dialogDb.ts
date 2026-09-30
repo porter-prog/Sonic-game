@@ -36,6 +36,47 @@ export interface DialogView {
   tabs?: { id: string; label: string; color: string }[];
 }
 
+
+// ==================== ПУЛ ПРИВЕТСТВИЙ (обзор: 20+ коротких на персонажа) ====================
+export const GREETS: Record<NPCId, string[]> = {
+  tails: [
+    "Sonic! Perfect timing — hold this wrench!","Hey Sonic! Watch the wet paint on the wing!","Oh! You scared a bolt right out of my hand!","Sonic! I was JUST thinking about you!","Look who dropped by the hangar!","Hey! Wanna see what I soldered today?","Sonic! The radar pinged you a mile away!","You're faster than my telemetry says. Again.","Morning, Sonic! Or... is it evening already?","One sec — okay, hi! What's up?","Sonic! I made too much coffee. Help.","My favorite test pilot appears!","Careful with the cables. Hi, by the way!","You always show up when something's beeping.","Sonic! Great — I need a second opinion!","Hey! The Tornado misses you. I don't. Okay, I do.","Welcome back to mission control!","Sonic! Guess what I fixed! Guess!","Shh — the gyro's calibrating... okay, HI!","You bring chaos and I love it. Mostly."
+  ],
+  knuckles: [
+    "State your business, hedgehog.","Hmph. It's you.","Make it quick. The Emerald doesn't guard itself.","What now, Sonic?","You again. Naturally.","I heard you coming three ridges away.","This better be important.","The Master Emerald is FINE. Why do you ask?","Talk. I'm listening. Barely.","If this is a prank, start running.","Hmph. Wind's been weird today. And now you.","Still the fastest? Still the loudest, anyway.","You bring trouble like clouds bring rain.","Speak, hedgehog.","Don't touch anything. Especially the big green thing.","One eye on you, one on the altar.","What do the plains want with a guardian?","You look like you're about to ask a favor.","Punch first, questions later? Or talk?","Fine. Two minutes."
+  ],
+  amy: [
+    "SONIC! You came to see me!","Hi hi hi! I knew you'd come!","Sonic~ were your ears burning? I was talking about you!","My hero! What's the occasion?","You! Me! Talking! Finally!","Careful, my heart just did a loop-de-loop.","I baked. You're eating. No arguments.","Sonic! Twirl! Let me look at you!","Took you long enough, mister!","Piko-Piko says hello. So do I!","Don't tell the girls how fast my heart's beating.","Is that a new scuff on your shoe? Adorable.","You + me + this sunset = perfect. Just saying.","I saved you a seat. Forever ago.","Sonic! Rate my new headband. Honestly!","Guess who I dreamt about. Rhymes with 'chronic'.","You're here! The flowers noticed too!","Say 'Amy, you look nice' and no one gets hammered.","My schedule says: YOU o'clock!","Hi, blue. Missed me?"
+  ],
+  shadow: [
+    "Hmph.","...What.","Make it fast, hedgehog.","You have ten seconds.","...You're blocking my brooding spot.","Speak, or leave.","The ultimate lifeform is listening. Barely.","Chaos energy is quiet today. You're not.","What does the blue blur want now?","...I wasn't waiting for you. I was standing here.","Trouble follows you. I respect that.","No races. Unless you're ready to lose.","Hmph. The wind changed. And here you are.","State your purpose.","You always find me. Annoying. Impressive.","If this is about feelings, walk away.","...Fine. Talk.","The night was peaceful. WAS.","Something's burning. Probably your patience. Mine too.","You have my attention. Regret it."
+  ],
+  eggman: [
+    "OHOHO! The rodent graces my presence!","YOU! ...Well? Speak!","Ah, my favorite blue migraine.","Come to admire my genius? Understandable.","What is it, hedgehog? I'm scheming.","OHOHO! Did you bring parts or problems?","The Empire is busy. You have one minute.","My mustache sensed you coming.","Here to surrender? No? Pity.","Every visit from you costs me a robot. Speak.","Behold! ...Oh, it's just you.","I was JUST about to be brilliant. What?","You've interrupted evil OFFICE HOURS.","Hmph. The hedgehog. Security was slow again.","Talk fast — my ego has a meeting at noon.","What now?! The lasers are cooling!","You dare... actually, fine, I'm curious.","A truce? A trick? A trade? Pick one!","My scanners flagged you as 'nuisance'. Accurate.","OHOHO! Entertain me, rodent."
+  ],
+  rouge: [
+    "Well hello, blue jewel~","Look what the wind blew in~","Sugar, you always find me~","Miss me, hot stuff?","Careful, handsome. I bite. Playfully.","My my, what brings the hero to little old me?","You're shinier than usual today~","Talk to me, gorgeous.","Hmm? Business or pleasure?","The bat is listening, sweetie~","Don't tell Knuckles you were here~","I was just thinking about... treasure. And you.","Quick visit or quality time?","You know I charge for autographs~","What's the word, blue bird?","Ooh, secrets? Tell me EVERYTHING.","You look like trouble. My favorite kind.","Two minutes, cutie. The night is young.","Flattery gets you everywhere with me~","Speak, darling. I'm all ears~"
+  ],
+  metal: [
+    "TARGET: ACKNOWLEDGED.","PRIORITY ONE: HELLO.","SCANNING... IT IS YOU.","ORGANIC COPY DETECTED.","GREETINGS, TEMPLATE.","SYSTEMS NOMINAL. MOOD: UNDEFINED.","YOU ARE 0.3 SECONDS LATE.","QUERY: PURPOSE OF VISIT?","THREAT LEVEL: FAMILIAR.","HELLO WORLD. HELLO SONIC.","BATTERY AT 97%. PATIENCE AT 12%.","INITIATING: SMALL TALK PROTOCOL.","YOUR SPEED DATA IS... APPRECIATED.","DO NOT TOUCH THE CHASSIS.","AFFIRMATIVE. I AM LISTENING.","EMOTION MODULE: BUFFERING...","STATE INPUT, HEDGEHOG.","COPY SPEAKS TO ORIGINAL. IRONY LOGGED.","PROXIMITY ALERT: FRIEND?","AWAITING INSTRUCTIONS. RELUCTANTLY."
+  ],
+  big: [
+    "Oh. Hi, Sonic.","Froggy says hi too.","Fish are sleepy today.","You run too fast. Sit a while.","Hello hello.","The lake is extra blue today, huh?","Want a snack? I have... had one.","Sonic! Shhh. The fish.","Big day. Big Big day.","I caught a boot. It's a nice boot.","Clouds look like noodles today.","You hungry? I'm always.","Froggy jumped THIS far today!","Slow down, little buddy.","The water says hello.","I was napping. It's okay.","You smell like adventure.","Wanna hold my rod? It's lucky.","Mmm. Visitors.","Hi. That's all. Hi."
+  ],
+  cream: [
+    "Mister Sonic! Hello!","Cheese says chao chao!","Would you like some tea, Mister Sonic?","Mama baked cookies! Want one?","You came to visit! Yay!","Hello hello, Mister Hero!","Cheese, look who it is!","I picked flowers today. For you!","Please wipe your shoes, Mister Sonic!","Did you come to play?","You look tired. Tea helps!","Chao garden missed you!","I practiced my curtsy. See?","Mister Sonic! Story time?","We made a daisy chain! Want it?","Shh, Cheese is napping... oh, not anymore!","Welcome welcome!","You're just in time for snacks!","I drew you! It's very blue!","Hello, Mister Sonic! Be nice today!"
+  ],
+  vector: [
+    "Sonic! Got a case for the Chaotix?","You got money? We got time!","The detective is IN.","Well well, a walk-in client!","Talk to me. Meter's running.","Chaotix Agency, how can we charge— help you?","Sonic! Heard any rumors? I BUY rumors.","Business is slow. Make it interesting.","You break it, we investigate it!","Yo! Keep it down, Espio's meditating.","Cash up front, hero discount available.","What's the word on the street? I need words!","A mystery? For ME? Go on...","Charmy's on a sugar high. Speak fast.","The croc is listening.","No refunds. Now, what's up?","You look like a man with a problem. Perfect.","Team Chaotix at your service! Ish.","Rent's due, Sonic. Got work?","Step into my office! (It's this rock.)"
+  ],
+  blaze: [
+    "Sonic. Good winds today.","The flames are calm. So am I. Mostly.","You honor me with a visit.","Speak freely, friend.","This world is loud. You especially.","I was meditating. It can wait.","Your world still confuses me. Pleasantly.","Warm day. I take credit.","Something on your mind, Sonic?","The Sol Emeralds are quiet. Suspiciously.","You move like fire. I approve.","Peace suits this island. Guard it.","I burned my toast again. Not a word.","A friendly face. Rare. Welcome.","Trouble? Or tea?","The horizon was lonely without a visitor.","State your need. I will help.","Careful — I singe when startled.","You bring news? Or nonsense?","Sit. The fire's fine."
+  ],
+  silver: [
+    "Sonic! The future said you'd be here!","IT'S NO USE trying to surprise me!","The timeline tingles when you show up.","Greetings from... well, later!","Did the future send you too? No? Just me?","Psychic headache. Your fault. Probably.","I saw this conversation yesterday. Tomorrow?","The plains are peaceful. For NOW.","Sonic! Quick — say something unpredictable!","Levitating helps me think. Don't laugh.","In my time, chili dogs are extinct. Tragic.","You're brighter than my visions.","Time is soup. Anyway, hi!","I practiced landing. Only fell twice!","The future thanks you. Presently.","Paradox-free day so far. Keep it up!","Hello from the timestream!","Your hair defies physics too, huh?","I foresaw snacks. Do you have snacks?","Sonic! History remembers this hello!"
+  ],
+};
+
 // ==================== GREETING LINES (Context-Aware) ====================
 export function getGreeting(id: NPCId, s: SocialSave, isSuper: boolean, rings: number): string {
   const r = s.rel[id];

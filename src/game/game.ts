@@ -10,7 +10,7 @@ import { clamp, lerp, damp, angleDiff, segIntersect, pointInPoly, fmtTime } from
 import { loadSave, writeSave, defaultSave, MISSIONS, type SaveData } from "./save";
 import { NPC_META, getDynamicTitle, addWorldEvent, type NPCId } from "./social";
 import {
-  getGreeting, buildChoices, TOPICS, FLIRTS, ROASTS, KNUCKLES_TRICKS,
+  GREETS, getGreeting, buildChoices, TOPICS, FLIRTS, ROASTS, KNUCKLES_TRICKS,
   DUEL_START_BARKS, DUEL_WIN_BARKS, OVERHEAD_BARKS, getWorldGossip, getCrossoverBanter,
   type DialogView, type DialogChoice,
 } from "./dialogDb";
@@ -982,6 +982,7 @@ export class Game {
     for (const job of [...soc.buildJobs]) {
       const npc = this.ents.find((e) => e.npcId === job.owner);
       if (!npc || npc.dueling) continue;
+      if (this.dialog?.npc === npc) continue; // разговор важнее стройки — стоит и слушает
       const dx = job.x - npc.pos.x, dz = job.z - npc.pos.z, d = Math.hypot(dx, dz);
       if (d > 5) {
         const speed = job.owner === "eggman" ? 18 : 11;
@@ -1165,13 +1166,16 @@ export class Game {
         // RESTORE v17 (deep audit v9→v10): sealed emeralds (conds AND glyph seals)
         // are untouchable for Eggman's units too — the cage is real.
         if (emerald && !this.emeraldGuards(emerald.id) && !this.puzzleLocked(emerald.id) && this.emeraldUnlocked(emerald.id)) {
+          // RESTORE v17 (вердикт владельца): робот НЕ уносит полевой камень сам —
+          // он запирает его в КЛЕТКУ на месте, а забирать прилетает Эггман лично.
+          // (Простые бадники — мотобаги/жуки — изумруды не трогают вовсе: подбор
+          // есть только у боевых юнитов с hunt-приказом.)
           emerald.alive = false; emerald.obj.visible = false;
           soc.orders = soc.orders.filter((o) => o.unitId !== u.id);
-          soc.inTransitEmerald = emerald.id; soc.courierUnitId = u.id; soc.eggmanCarrying = true;
-          const gem = M.buildEmerald(EM_COLORS[emerald.id % 7]); gem.scale.setScalar(0.55); gem.name = "carriedEmerald";
-          gem.position.y = u.kind === "eggcarrier" ? 30 : u.kind === "eggtank" ? 11 : u.kind === "robot" ? 9 : 5;
-          obj.add(gem);
-          this.notice(`📡 ${def.name} found emerald #${emerald.id + 1} and is carrying it to base!`, "#ff5a45");
+          soc.cagedEmeralds.push({ em: emerald.id, x: u.x, z: u.z });
+          this.notice(`🔒 ${def.name} CAGED emerald #${emerald.id + 1} in the field — Eggman will fly out to collect it! Smash the cage to free it.`, "#ff5a45");
+          addWorldEvent(soc, `An Egg machine locked a Chaos Emerald in a field cage.`);
+          this.persist();
         } else if (shrineOpen) {
           const emId = soc.bankEmeralds.shift()!;
           soc.emeraldSightings = soc.emeraldSightings.filter((s) => s.emerald !== emId);
@@ -2094,7 +2098,16 @@ export class Game {
       const o = M.buildEmerald(em.color);
       o.position.set(...em.p);
       const e = this.addEnt({ kind: "emerald", pos: V(em.p), obj: o, r: 2.0, id: em.id, name: em.name });
-      if (em.cond !== "none" || em.id === 2 || em.id === 5) { const cage = M.buildCage(); cage.position.set(...em.p); this.scene.add(cage); e.cage = cage; }
+      if (em.cond !== "none" || em.id === 2 || em.id === 5) {
+        // RESTORE v17 (обзор): вместо кривой левитирующей клетки — ЗОЛОТАЯ ПЕЧАТЬ
+        // на земле под камнем (по нормали склона). Клетки перепрофилированы под
+        // полевые ловушки роботов.
+        const seal = M.buildSealRing(em.color);
+        const n8 = new THREE.Vector3(); const gy8 = heightAt(em.p[0], em.p[2], n8);
+        seal.position.set(em.p[0], gy8 + 0.05, em.p[2]);
+        seal.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), n8);
+        this.scene.add(seal); e.cage = seal;
+      }
       // RESTORE v17 (owner report: TWO green emeralds): on load a gem revived
       // unless it was in the LEGACY collected array — ignoring carried/banked/
       // NPC-held/Eggman-held/in-transit ownership. Rouge holds the green, you
@@ -2349,6 +2362,7 @@ export class Game {
     this.collectRings(dt);
     this.updateEnts(dt);
     this.npcEmeraldPolicy(dt);
+    this.updateFieldCages(dt);
     this.eggmanRoam(dt);
     this.updateMasterHunters(dt);
     this.updateGuardian(dt);
@@ -2669,6 +2683,23 @@ export class Game {
       this.eggmanWalk = this.eggmanWalk && (this.eggmanWalk.t -= dt) > 0 ? this.eggmanWalk : null;
       return;
     }
+    // Полевые клетки: Эггман лично вылетает забирать добычу роботов.
+    if (soc.cagedEmeralds.length && soc.inTransitEmerald === null) {
+      const near = [...soc.cagedEmeralds].sort((a, b) =>
+        Math.hypot(a.x - egg.pos.x, a.z - egg.pos.z) - Math.hypot(b.x - egg.pos.x, b.z - egg.pos.z))[0];
+      const d = Math.hypot(egg.pos.x - near.x, egg.pos.z - near.z);
+      if (d < 10) {
+        soc.cagedEmeralds = soc.cagedEmeralds.filter((c) => c.em !== near.em);
+        soc.inTransitEmerald = near.em; soc.courierUnitId = null; soc.eggmanCarrying = true;
+        egg.bark = "OHOHO! Pre-caged and ready to ship!"; egg.barkT = 10;
+        this.notice(`🥚 Eggman collected the caged emerald #${near.em + 1} — intercept him before the base!`, "#ff5a45");
+        this.persist();
+      } else {
+        this.escortWalk(egg, near.x, near.z, 17, dt);
+        egg.obj.position.y = Math.max(heightAt(egg.pos.x, egg.pos.z), 0) + 4;
+      }
+      return;
+    }
     if (soc.lowProfile) { this.eggmanWalk = null; return; }
     const army = soc.units.length;
     const desperate = soc.rel.eggman.affinity <= -70 || (soc.warState === "truce" && soc.eggmanEmeralds.length === 0 && soc.units.length === 0);
@@ -2815,6 +2846,7 @@ export class Game {
 
   // Eggman is too proud to warp. He only teleports as an emergency when stuck.
   private escortWalk(npc: Ent, tx: number, tz: number, speed: number, dt: number) {
+    if (this.dialog?.npc === npc) return false; // собеседник не убегает
     const dx = tx - npc.pos.x, dz = tz - npc.pos.z, d = Math.hypot(dx, dz) || 1;
     if (d < 3) return true;
     const before = npc.pos.x + npc.pos.z;
@@ -3280,40 +3312,73 @@ export class Game {
     if (Math.hypot(this.p.x, this.p.z) > 1250 || this.p.y < -40) { this.toast("Out of bounds!", "#faa"); this.respawn(); }
   }
 
-  // RESTORE v17 (Г10): loop ribbons are SOLID across their plane — you can no
-  // longer stroll through a loop sideways. Running ALONG the track (the scripted
-  // entry) is exempt by velocity direction.
-  private loopWalls: { cx: number; cy: number; cz: number; nx: number; nz: number; r: number; y0: number; y1: number }[] | null = null;
+  // ---- Полевые клетки с изумрудами (обзор): меши, разлом Соником ----
+  cageObjs = new Map<number, THREE.Group>();
+  private updateFieldCages(dt: number) {
+    const soc = this.save.social;
+    for (const c of [...soc.cagedEmeralds]) {
+      let obj = this.cageObjs.get(c.em);
+      if (!obj) {
+        obj = M.buildCage();
+        const gy = Math.max(heightAt(c.x, c.z), 0);
+        obj.position.set(c.x, gy, c.z);
+        const gem = M.buildEmerald(EM_COLORS[c.em % 7]); gem.scale.setScalar(0.8); gem.position.y = 1.4; gem.name = "cagedGem";
+        obj.add(gem);
+        this.scene.add(obj); this.cageObjs.set(c.em, obj);
+      }
+      const gg = obj.getObjectByName("cagedGem"); if (gg) gg.rotation.y += dt * 2;
+      // Соник разбивает клетку атакой
+      if (this.attacking() && Math.hypot(this.p.x - c.x, this.p.z - c.z) < 3.4) {
+        soc.cagedEmeralds = soc.cagedEmeralds.filter((x) => x.em !== c.em);
+        const ent = this.ents.find((e) => e.kind === "emerald" && e.id === c.em);
+        if (ent) { ent.alive = true; ent.obj.visible = true; ent.pos.set(c.x, Math.max(heightAt(c.x, c.z), 0) + 2, c.z); ent.obj.position.copy(ent.pos); }
+        this.burst(c.x, 2, c.z, 30, EM_COLORS[c.em % 7], 12);
+        audio.play("emerald"); this.camShake = 0.3;
+        this.notice(`💥 Cage smashed — the ${L.emeralds.find((x) => x.id === c.em)?.name ?? "emerald"} is free!`, "#7dffb0");
+        this.persist();
+      }
+    }
+    for (const [em, obj] of this.cageObjs) if (!soc.cagedEmeralds.some((c) => c.em === em)) { this.scene.remove(obj); this.cageObjs.delete(em); }
+  }
+
+  // RESTORE v17 (Г10 v2, по ретесту владельца): блокируем именно ЛЕНТУ петли —
+  // тор-полосу |ρ−R|<2.3 в плоскости кольца. Прежняя версия ошибочно считала
+  // радиус до центра 3D-диагональю: у земли под боками кольца блок исчезал
+  // (сквозной проход), а «стенка» вылезала только посередине. Теперь:
+  //  · геометрия круга — по верхней/нижней точкам пути (устойчиво к заходным сегментам);
+  //  · нижний сегмент (до 1.6u над нижней точкой) свободен — там проходит трек и вход;
+  //  · дырка кольца — сквозная (прыжок через петлю — законный трюк);
+  //  · никаких исключений по направлению: лента твёрдая с обеих сторон.
+  private loopWalls: { cx: number; cy: number; cz: number; nx: number; nz: number; r: number; yBot: number }[] | null = null;
   private blockLoopPlanes() {
     if (this.state === "loop" || this.state === "rail" || this.flight) return;
     if (!this.loopWalls) {
       this.loopWalls = [];
       for (const path of paths) {
         if (path.kind !== "loop") continue;
-        let cx = 0, cy = 0, cz = 0;
-        for (const q of path.pts) { cx += q.x; cy += q.y; cz += q.z; }
-        const m = path.pts.length; cx /= m; cy /= m; cz /= m;
-        const t0 = path.tan[0];
-        const nl = Math.hypot(t0.x, t0.z) || 1;
-        const nx = t0.z / nl, nz = -t0.x / nl;
-        let r = 0, y0 = Infinity, y1 = -Infinity;
-        for (const q of path.pts) { r = Math.max(r, Math.hypot(q.x - cx, q.y - cy, q.z - cz)); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); }
-        this.loopWalls.push({ cx, cy, cz, nx, nz, r, y0: y0 - 1.2, y1 });
+        let top = path.pts[0], bot = path.pts[0];
+        for (const q of path.pts) { if (q.y > top.y) top = q; if (q.y < bot.y) bot = q; }
+        const cx = (top.x + bot.x) / 2, cy = (top.y + bot.y) / 2, cz = (top.z + bot.z) / 2;
+        const r = Math.max(2, (top.y - bot.y) / 2);
+        // нормаль плоскости: горизонталь, перпендикулярная касательной в НИЖНЕЙ точке
+        let bi = 0; for (let i = 0; i < path.pts.length; i++) if (path.pts[i] === bot) { bi = i; break; }
+        const tb = path.tan[bi];
+        const nl = Math.hypot(tb.x, tb.z) || 1;
+        this.loopWalls.push({ cx, cy, cz, nx: tb.z / nl, nz: -tb.x / nl, r, yBot: bot.y });
       }
     }
     for (const w of this.loopWalls) {
       const dx = this.p.x - w.cx, dz = this.p.z - w.cz;
       const dn = dx * w.nx + dz * w.nz;
-      if (Math.abs(dn) > 2.1) continue;
-      if (this.p.y < w.y0 || this.p.y > w.y1 + 1) continue;
-      const ax = dx - w.nx * dn, az = dz - w.nz * dn;
-      if (Math.hypot(ax, az, this.p.y - w.cy) > w.r + 1.2) continue;
-      const sp = Math.hypot(this.vel.x, this.vel.z);
-      const vn = this.vel.x * w.nx + this.vel.z * w.nz;
-      if (sp > 4 && Math.abs(vn) / sp < 0.5) continue; // бежит вдоль плоскости — это вход в петлю
+      if (Math.abs(dn) > 2.2) continue;
+      if (this.p.y < w.yBot + 1.6) continue;                    // нижний проход/вход свободен
+      const ax = dx - w.nx * dn, az = dz - w.nz * dn;           // проекция в плоскость
+      const rho = Math.hypot(Math.hypot(ax, az), this.p.y - w.cy); // радиус в плоскости кольца
+      if (Math.abs(rho - w.r) > 2.3) continue;                  // не у ленты — свободно (в т.ч. дырка)
       const side = dn >= 0 ? 1 : -1;
-      const push = side * 2.1 - dn;
+      const push = side * 2.2 - dn;
       this.p.x += w.nx * push; this.p.z += w.nz * push;
+      const vn = this.vel.x * w.nx + this.vel.z * w.nz;
       if (vn * side < 0) { this.vel.x -= vn * w.nx; this.vel.z -= vn * w.nz; }
     }
   }
@@ -4336,6 +4401,12 @@ export class Game {
     }
     if (soc.reputation <= -40 && aff(rel) > -20) return `People are calling you a villain these days, you know. ${base}`;
     if (soc.reputation >= 80 && aff(rel) > 0) return `The whole island's hero, at my doorstep. ${base}`;
+    // RESTORE v17 (обзор): 20 коротких живых приветствий на персонажа, ротация.
+    const pool = GREETS[id];
+    if (pool?.length) {
+      const idx = (soc.seen.length * 7 + rel.wins * 3 + Math.floor(this.playTime / 6)) % pool.length;
+      return pool[idx];
+    }
     return base;
     function aff(r: { affinity: number }) { return r.affinity; }
   }
@@ -6331,6 +6402,16 @@ export class Game {
         case "trial": case "blitz": { const ic = e.obj.getObjectByName("icon"); if (ic) ic.rotation.y += dt * 2; e.obj.visible = !this.challenge; break; }
         case "checkpoint": { if (e.timer > 0) { e.timer -= dt; const b = e.obj.getObjectByName("ball"); if (b) b.parent!.rotation.y += dt * 20; } break; }
         case "npc": {
+          // RESTORE v17 (обзор): собеседник останавливается и смотрит на Соника —
+          // никакого убегания посреди разговора.
+          if (this.dialog?.npc === e) {
+            e.roamTarget = null;
+            e.obj.rotation.y += angleDiff(e.obj.rotation.y, Math.atan2(this.p.x - e.pos.x, this.p.z - e.pos.z)) * Math.min(1, dt * 8);
+            const gyd = Math.max(heightAt(e.pos.x, e.pos.z), 0);
+            e.pos.y = gyd + 1;
+            e.obj.position.set(e.pos.x, gyd + Math.abs(Math.sin(t * 2 + e.phase)) * 0.05, e.pos.z);
+            break;
+          }
           const id = e.npcId!;
           const soc = this.save.social;
           const meta = NPC_META[id];

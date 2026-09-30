@@ -144,6 +144,7 @@ export function loadSave(): SaveData {
         baseProduction: s.social?.baseProduction ?? {}, factoryProduction: s.social?.factoryProduction ?? {},
         bankPledges: s.social?.bankPledges ?? [],
         eggmanTactic: s.social?.eggmanTactic ?? "cluster", tacticLosses: s.social?.tacticLosses ?? 0,
+        cagedEmeralds: s.social?.cagedEmeralds ?? [],
       },
     };
   } catch { return d; }
