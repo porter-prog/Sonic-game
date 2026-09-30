@@ -143,6 +143,7 @@ export function loadSave(): SaveData {
         npcRings: { ...d.social.npcRings, ...(s.social?.npcRings ?? {}) },
         baseProduction: s.social?.baseProduction ?? {}, factoryProduction: s.social?.factoryProduction ?? {},
         bankPledges: s.social?.bankPledges ?? [],
+        eggmanTactic: s.social?.eggmanTactic ?? "cluster", tacticLosses: s.social?.tacticLosses ?? 0,
       },
     };
   } catch { return d; }

@@ -694,14 +694,30 @@ export function buildStructureModel(kind: string, tier = 1, ownerColor = "#4a6ac
       add(new THREE.IcosahedronGeometry(0.9, 1), mat("#ff3030", { emissive: "#ff1010", ei: 1 }), 0, 23.8, 5.2);
     }
   } else if (kind === "mine") {
-    add(new THREE.BoxGeometry(14, 0.6, 13), mat("#75614a"), 0, 0.3, 0);
-    const mound = add(new THREE.ConeGeometry(8, 7, 7), mat("#68533e"), 0, 3.5, -1); mound.rotation.y = 0.2;
-    add(new THREE.BoxGeometry(5.6, 4.8, 1), mat("#17140f"), 0, 2.4, 5.8);
-    for (const side of [-1, 1]) add(new THREE.CylinderGeometry(0.4, 0.55, 6, 5), mat("#845c35"), side * 3, 3, 6.1);
-    add(new THREE.BoxGeometry(3, 1.5, 2.2), steel, 0, 0.95, 10, "mineCart");
-    for (const side of [-1, 1]) add(new THREE.BoxGeometry(0.18, 0.1, 18), metalBrown(), side * 1.0, 0.2, 11);
-    if (tier >= 2) { add(new THREE.BoxGeometry(8, 6, 8), dark, 9, 3, -2); add(new THREE.CylinderGeometry(1.1, 1.5, 8, 7), steel, 9, 8.4, -2); }
-    if (tier >= 3) { const drill = add(new THREE.ConeGeometry(1.8, 6, 9), yellow, -9, 3, 0, "mineDrill"); drill.rotation.z = Math.PI / 2; add(new THREE.BoxGeometry(9, 2, 5), red, -8, 2, 0); }
+    // RESTORE v17 (вердикт владельца): шахта Эггмана = БОЛЬШОЙ БУР в эггманской
+    // раскраске (тёмная сталь + красный + жёлтые полосы опасности), а не «обычная
+    // шахта» с холмиком и вагонеткой.
+    add(new THREE.BoxGeometry(13, 1.2, 13), dark, 0, 0.6, 0);                                   // плита
+    for (const [hx, hz] of [[-5, -5], [5, -5], [-5, 5], [5, 5]] as [number, number][])
+      add(new THREE.BoxGeometry(1.1, 5.5, 1.1), steel, hx, 3.4, hz);                            // 4 опоры
+    add(new THREE.BoxGeometry(12.4, 1.4, 12.4), red, 0, 6.4, 0);                                // портал-рама
+    for (let i = -2; i <= 2; i++) add(new THREE.BoxGeometry(1.6, 1.41, 1.0), yellow, i * 2.4, 6.4, 6.3); // полосы опасности
+    add(new THREE.CylinderGeometry(2.1, 2.1, 2.4, 10), dark, 0, 7.9, 0);                        // мотор-гондола
+    add(new THREE.CylinderGeometry(0.7, 0.7, 3.4, 8), steel, 0, 5.2, 0);                        // вал
+    const drill = add(new THREE.ConeGeometry(2.4, 6.5, 9), mat("#c2431f", { std: true }), 0, 1.6, 0, "mineDrill"); // БУР вниз
+    drill.rotation.x = Math.PI;                                                                  // остриём в землю
+    for (let i = 0; i < 3; i++) {                                                               // витки резьбы
+      const ring = add(new THREE.TorusGeometry(1.85 - i * 0.55, 0.16, 6, 12), yellow, 0, 3.4 - i * 1.5, 0);
+      ring.rotation.x = Math.PI / 2;
+    }
+    add(new THREE.IcosahedronGeometry(0.5, 0), mat("#ff3030", { emissive: "#ff1010", ei: 1 }), 0, 9.3, 0); // маячок
+    for (const side of [-1, 1]) {                                                               // отвалы породы
+      const mound = add(new THREE.ConeGeometry(2.6, 2.2, 6), mat("#6b5a46"), side * 8.2, 1.1, side * 3.5);
+      mound.rotation.y = side;
+    }
+    add(new THREE.BoxGeometry(3, 1.5, 2.2), steel, 8.2, 1.35, -4.2, "mineCart");                // вагонетка с частями
+    if (tier >= 2) { add(new THREE.BoxGeometry(6.5, 5, 6.5), dark, -8.6, 2.5, -4); add(new THREE.CylinderGeometry(1.0, 1.4, 7, 7), steel, -8.6, 7.4, -4); } // цех+труба
+    if (tier >= 3) { const d2 = add(new THREE.ConeGeometry(1.5, 4.5, 8), mat("#c2431f", { std: true }), 8.2, 1.4, 4.6, "mineDrill2"); d2.rotation.x = Math.PI; } // второй бур
   } else if (kind === "turret") {
     add(new THREE.CylinderGeometry(2.3, 3, 2, 10), dark, 0, 1, 0);
     add(new THREE.CylinderGeometry(1.8, 2.2, 3.2, 9), steel, 0, 3.4, 0);

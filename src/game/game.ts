@@ -453,6 +453,7 @@ export class Game {
     this.save.social.structures = this.save.social.structures.filter((x) => x.id !== st.s.id);
     const def = STRUCTURES[st.s.kind as keyof typeof STRUCTURES];
     this.save.social.lastDestroyed = { kind: st.s.kind, owner: st.s.owner, x: st.s.x, y: st.s.y, z: st.s.z };
+    if (st.s.owner === "eggman" && ["base", "factory", "mine"].includes(st.s.kind)) this.save.social.tacticLosses++;
     // Smashing the base Eggman keeps the Master Emerald in frees the gem.
     if (st.s.kind === "base" && st.s.owner === "eggman" && this.save.social.masterEmerald === "eggman") {
       const soc2 = this.save.social;
@@ -579,7 +580,7 @@ export class Game {
     if (soc.buildJobs.some((j) => j.owner === owner)) return false;
     const old = upgradeId === null ? null : soc.structures.find((s) => s.id === upgradeId);
     const anchor = at ?? (kind === "colossus" ? { x: L.guardian.p[0], z: L.guardian.p[2] } : old ?? (owner === "eggman"
-      ? { x: -720 + ((soc.structSeq * 173) % 1400), z: -720 + ((soc.structSeq * 271) % 1400) }
+      ? this.eggmanAnchor(kind)
       : this.ents.find((e) => e.npcId === owner)?.home ?? this.p));
     let site = old ? { x: old.x, z: old.z } : this.structSite(kind, owner, anchor);
     if (kind === "colossus") site = { x: L.guardian.p[0], z: L.guardian.p[2] };
@@ -628,6 +629,49 @@ export class Game {
     }
   }
 
+  // RESTORE v17 (обзор: «базы впритык к мастерской» + запрос владельца на тактики):
+  // Эггман выбирает места ОСМЫСЛЕННО, по одной из тактик; турели — всегда у своих
+  // построек. Тактика меняется, если при текущей он теряет 3+ здания.
+  //  cluster — всё кучно вокруг главной базы (легче оборонять);
+  //  spread  — разнести по острову (сложнее выбить всё разом);
+  //  remote  — как можно дальше от домов героев (тише строиться).
+  private eggmanAnchor(kind: string): { x: number; z: number } {
+    const soc = this.save.social;
+    const own = soc.structures.filter((s) => s.owner === "eggman" && s.built);
+    const main = own.find((s) => s.kind === "base") ?? own[0];
+    const rnd = (i: number) => ({
+      x: -720 + ((soc.structSeq * 173 + i * 397) % 1400),
+      z: -720 + ((soc.structSeq * 271 + i * 523) % 1400),
+    });
+    if (kind === "turret" && own.length) {
+      const post = [...own].sort((a, b) => this.priority(a) - this.priority(b))[0];
+      const a = (soc.structSeq * 2.1) % (Math.PI * 2);
+      return { x: post.x + Math.cos(a) * 13, z: post.z + Math.sin(a) * 13 };
+    }
+    if (soc.eggmanTactic === "cluster" && main) {
+      const a = (soc.structSeq * 2.4) % (Math.PI * 2);
+      const r = 45 + ((soc.structSeq * 13) % 40);
+      return { x: main.x + Math.cos(a) * r, z: main.z + Math.sin(a) * r };
+    }
+    if (soc.eggmanTactic === "spread" && own.length) {
+      for (let i = 0; i < 6; i++) {
+        const c = rnd(i);
+        if (!own.some((st) => Math.hypot(st.x - c.x, st.z - c.z) < 250)) return c;
+      }
+      return rnd(0);
+    }
+    // remote (и первая база любой тактики): максимально далеко от чужих домов
+    let best = rnd(0), bd = -1;
+    for (let i = 0; i < 6; i++) {
+      const c = rnd(i);
+      let dmin = Infinity;
+      for (const e of this.ents) if (e.npcId && e.npcId !== "eggman" && e.home)
+        dmin = Math.min(dmin, Math.hypot(c.x - e.home.x, c.z - e.home.z));
+      if (dmin > bd) { bd = dmin; best = c; }
+    }
+    return best;
+  }
+
   private queueRepairJob(owner: NPCId, st: Structure) {
     const soc = this.save.social;
     if (soc.buildJobs.some((j) => j.owner === owner)) return false;
@@ -640,6 +684,17 @@ export class Game {
 
   private autonomousBuild() {
     const soc = this.save.social;
+    // Проиграл 3+ здания при этой тактике — переосмысливает стратегию.
+    if (soc.tacticLosses >= 3) {
+      const order: ("cluster" | "spread" | "remote")[] = ["cluster", "spread", "remote"];
+      soc.eggmanTactic = order[(order.indexOf(soc.eggmanTactic) + 1) % order.length];
+      soc.tacticLosses = 0;
+      const label = soc.eggmanTactic === "cluster" ? "fortress cluster — everything around the main base"
+        : soc.eggmanTactic === "spread" ? "dispersal — installations scattered across the island"
+        : "remote industry — building far from prying heroes";
+      this.notice(`🥚 Eggman rethought his strategy: ${label}.`, "#ff8a65");
+      addWorldEvent(soc, "After painful losses Eggman switched his construction strategy.");
+    }
     const stock = soc.builderStock;
     const owned = (kind: string, owner: string) => soc.structures.filter((s) => s.kind === kind && s.owner === owner);
     const spendStock = (owner: NPCId, amount: number) => { if ((stock[owner] ?? 0) < amount) return false; stock[owner] -= amount; return true; };
@@ -1491,7 +1546,9 @@ export class Game {
       const turretHead = st.obj.getObjectByName("turretHead") ?? st.obj.getObjectByName("workshopTurret");
       if (turretHead) turretHead.rotation.y += dt * 0.7;
       const drill = st.obj.getObjectByName("mineDrill");
-      if (drill) drill.rotation.x += dt * 4;
+      if (drill) drill.rotation.y += dt * 6; // вертикальный бур вращается вокруг Y
+      const drill2 = st.obj.getObjectByName("mineDrill2");
+      if (drill2) drill2.rotation.y -= dt * 7;
       const dish = st.obj.getObjectByName("radarDish") ?? st.obj.getObjectByName("eggRadar") ?? st.obj.getObjectByName("carrierRadar");
       if (dish) dish.rotation.y += dt * 0.6;
       st.obj.traverse((o) => { if (o.name === "generatorRing") o.rotation.z += dt * (1 + o.id % 3); });
@@ -2817,6 +2874,7 @@ export class Game {
 
   // ---- Sonic damages buildings and war machines by hitting them himself ----
   strikeCooldown = 0;
+  boostLockout = false; // гистерезис буста (см. wantBoost)
   retakeT = 0;   // active Master Emerald assault: doubles damage vs Egg structures
   private playerStrikes(dt: number) {
     this.strikeCooldown = Math.max(0, this.strikeCooldown - dt);
@@ -2906,7 +2964,12 @@ export class Game {
       else this.toast(`Control all 7 Chaos Emeralds to go Super (${owned}/7 — carried + Tails' vault + plaza)`, "#aaa");
     }
     // boost
-    const wantBoost = inp.held.boost && (this.boost > 0 || this.super) && this.state !== "homing";
+    // RESTORE v17 (обзор, тряска на изумрудной дозаправке): пустая шкала запирает
+    // буст, пока не наберётся 15% — иначе реген за карманные камни включал/выключал
+    // буст каждые пару кадров (лютая тряска камеры + спам частиц).
+    if (this.boost <= 0.5) this.boostLockout = true;
+    if (this.boost >= 15) this.boostLockout = false;
+    const wantBoost = inp.held.boost && (this.boost > 0 || this.super) && !this.boostLockout && this.state !== "homing";
     if (wantBoost && !this.boosting) {
       if (this.grounded || this.state === "rail") {
         this.boosting = true; audio.play("boost"); this.camShake = 0.3;
@@ -6531,7 +6594,10 @@ export class Game {
           if (!e.dueling && (e.koTimer ?? 0) <= 0 && !this.dialog) {
             const homebody = id === "tails" || id === "big" || id === "knuckles" || id === "cream";
             const masterHunt = soc.masterEmerald !== "altar" && (id === "knuckles" || id === "rouge");
-            const emeraldHunt = (id === "rouge" || id === "knuckles") &&
+            // RESTORE v17 (обзор, Наклз-дезертир): охота за чаос-изумрудами — только Руж;
+            // Наклз 90–95% времени НА посту у Master Emerald (уходит лишь при атаке
+            // рядом или если сам Master украден).
+            const emeraldHunt = (id === "rouge") &&
               this.ents.some((en) => en.kind === "emerald" && en.alive && !this.save.emeralds[en.id] && !soc.npcEmeralds[String(en.id)]);
             const nearbyAttack = soc.units.some((u) => e.home && Math.hypot(u.x - e.home.x, u.z - e.home.z) < 160);
             const allowedOut = !homebody || nearbyAttack || masterHunt || emeraldHunt;
@@ -6923,7 +6989,8 @@ export class Game {
       if (this.homeVisit !== null && !prompt) prompt = "🏠 [E] Talk at home — rest, stash items, invite guests";
       if (this.save.social.masterEmerald === "altar" && this.tmpV.set(...L.masterAltar).distanceTo(this.p) < 8.5 && !prompt) {
         const knux = this.ents.find((e) => e.npcId === "knuckles");
-        const unguarded = !knux || (knux.koTimer ?? 0) > 0 || this.save.social.knucklesTrickedTimer > 0;
+        const unguarded = !knux || (knux.koTimer ?? 0) > 0 || this.save.social.knucklesTrickedTimer > 0 ||
+          knux.pos.distanceTo(this.tmpV.set(...L.masterAltar)) >= 26; // страж отошёл — алтарь открыт
         prompt = unguarded
           ? "💎 [E] STEAL THE MASTER EMERALD! (Altar Unguarded!)"
           : "💎 [E] Grab Master Emerald (Warning: Knuckles is watching!)";
