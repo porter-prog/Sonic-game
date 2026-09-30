@@ -139,3 +139,21 @@ fix trading\giving taking items its broken in dialogs, fix buildings, they need 
 > запрещённым филлером и вырезала его СОЗНАТЕЛЬНО, честно убрав GEN из счётчиков.
 > Решение реставрации: контент сохранён (правило владельца), но свёрнут в ОДИН
 > корневой узел «🎲 Hang out…» — и принцип соблюдён, и слой жив.
+
+
+---
+
+# Промпт v8 (Opus 5.0) — автономные стройки, юниты, война (+ тот же супер-диалог промпт)
+
+```
+ok few things eggman\tails can build teir own house\workshops etc, without player help, but slow, but they not gonna build houses for other characters, atleast not for free, eggman can build mines to get more parts, also eggman can build eggmobile, big robots, or eggcarier, and send it to attack other characters or they homes, characters will defend them self, and try to team up, if they out numbered. Eggman can sell parts or player can destroy mines to get parts, but eggman will be not happy, if eggman not happy and at -80 or lower he can start war.
+
+Also player need abuility to destroy building with his own atacks not just by asking other characters.
+
+Also continue to improve dialog system adding more rpg-like story and super-actions, remeber, super-actions its not only building and promises, it can be wathever you want, it is main driver of the game.
+```
+
+> Про генеративный слой (сессия 19): владелец сомневается в нужности тысяч однотипных
+> строк — оригинальная идея была про интересные диалоги и механики. Варианты: удалить /
+> супер-сжать до базовых категорий (одно действие или мини-древо, только уникальное).
+> ПОКА оставлен свёрнутым в «Hang out…»; владелец посмотрит и решит.

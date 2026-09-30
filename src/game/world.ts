@@ -78,7 +78,11 @@ export function pushOut(p: THREE.Vector3, v: THREE.Vector3, radius: number): boo
   let hit = false;
   for (const c of grid.near(p.x, p.z)) {
     if (c.t === 0) {
-      if (p.y >= c.maxY - 0.35 || p.y + 1.8 <= c.minY) continue;
+      // RESTORE v17 (Г7): step tolerance 0.35 → 1.15 — low boxes (the hangar apron
+      // and floor, kerbs) are CLIMBED like stairs even when approaching uphill,
+      // instead of acting as invisible walls. Real walls (h ≥ 7) and furniture
+      // (tops ≥ 1.3 above the floor) still block.
+      if (p.y >= c.maxY - 1.15 || p.y + 1.8 <= c.minY) continue;
       const cx = Math.max(c.minX, Math.min(p.x, c.maxX)), cz = Math.max(c.minZ, Math.min(p.z, c.maxZ));
       let dx = p.x - cx, dz = p.z - cz;
       let d2 = dx * dx + dz * dz;

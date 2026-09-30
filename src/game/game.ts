@@ -381,8 +381,8 @@ export class Game {
         grid.addBox(s.x + 6.25, s.y - 1, s.z + d / 2 - t, s.x + w / 2, s.y + h, s.z + d / 2),
         grid.addBox(s.x - w / 2, s.y - 1.5, s.z - d / 2, s.x + w / 2, s.y + 0.9, s.z + d / 2), // walk-on floor (+0.9)
         grid.addBox(s.x - 6.75, s.y - 1, s.z + d / 2, s.x + 6.75, s.y + 0.45, s.z + d / 2 + 2.4), // apron step
-        grid.addBox(s.x - 6.2, s.y, s.z - 6.9, s.x + 0.2, s.y + 2.15, s.z - 4.1),   // workbench
-        grid.addBox(s.x - 7.8, s.y, s.z + 3.0, s.x - 4.4, s.y + 2.0, s.z + 7.8),  // cot
+        grid.addBox(s.x - 6.2, s.y, s.z - 6.9, s.x + 0.2, s.y + 2.5, s.z - 4.1),   // workbench
+        grid.addBox(s.x - 7.8, s.y, s.z + 3.0, s.x - 4.4, s.y + 2.3, s.z + 7.8),  // cot
       ];
       this.structs.push({ s, obj: g, colliders });
       return;
@@ -2825,6 +2825,13 @@ export class Game {
       if (Math.abs(this.p.x - st.s.x) > halfW || Math.abs(this.p.z - st.s.z) > halfD) continue;
       if (this.p.y > st.s.y + def.h + 2) continue;
       if (this.homeVisit === st.s.id) continue; // don't wreck the house you're standing in
+      // RESTORE v17 (Г7, deep audit v7→v8): walkable buildings can't be smashed from
+      // the INSIDE — jumping into the hangar in a ball used to register as an attack
+      // (wrecking Tails' workshop on entry) and the strike-bounce then ping-ponged
+      // Sonic off the floor collider endlessly. Attack from outside to demolish.
+      if (st.s.kind === "workshop" &&
+        Math.abs(this.p.x - st.s.x) < def.w / 2 - 0.4 && Math.abs(this.p.z - st.s.z) < def.d / 2 - 0.4 &&
+        this.p.y < st.s.y + def.h) continue;
       this.strikeCooldown = 0.35;
       this.camShake = Math.max(this.camShake, 0.3);
       const assault = this.retakeT > 0 && STRUCTURES[st.s.kind as keyof typeof STRUCTURES]?.hostile;
