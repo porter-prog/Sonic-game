@@ -364,6 +364,11 @@ export class Game {
     }
     const g = M.buildStructureModel(s.kind, s.tier ?? 1, NPC_META[s.owner as NPCId]?.color ?? def.color);
     g.position.set(s.x, s.y, s.z);
+    // RESTORE v17 (Г9): built pads lie flush with the slope too.
+    if (s.kind === "booster" || s.kind === "spring") {
+      const n9 = new THREE.Vector3(); heightAt(s.x, s.z, n9);
+      g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), n9);
+    }
     this.scene.add(g);
     // The hangar is walkable: walls with a wide doorway at the front, plus solid
     // furniture inside so the workbench and cot actually block you.
@@ -1844,6 +1849,21 @@ export class Game {
       }
       this.save.social.raidFlags.push("mig:emeraldBank");
     }
+    // RESTORE v17: de-dup pass for saves already poisoned by the revive bug —
+    // each emerald id may have exactly ONE owner (priority: collected > carried >
+    // banked > in-transit > Eggman > NPC); later claims are stripped.
+    {
+      const soc0 = this.save.social;
+      for (let id7 = 0; id7 < 7; id7++) {
+        let taken = this.save.emeralds[id7];
+        const strip = (cond: boolean, fn: () => void) => { if (cond) { if (taken) fn(); else taken = true; } };
+        strip(soc0.carriedEmeralds.includes(id7), () => { soc0.carriedEmeralds = soc0.carriedEmeralds.filter((x) => x !== id7); });
+        strip((soc0.bankEmeralds ?? []).includes(id7), () => { soc0.bankEmeralds = soc0.bankEmeralds.filter((x) => x !== id7); if (this.shrineEms[id7]) this.shrineEms[id7].visible = this.save.emeralds[id7]; });
+        strip(soc0.inTransitEmerald === id7, () => { soc0.inTransitEmerald = null; soc0.courierUnitId = null; soc0.eggmanCarrying = false; });
+        strip(soc0.eggmanEmeralds.includes(id7), () => { soc0.eggmanEmeralds = soc0.eggmanEmeralds.filter((x) => x !== id7); });
+        strip(soc0.npcEmeralds[String(id7)] !== undefined, () => { delete soc0.npcEmeralds[String(id7)]; });
+      }
+    }
     // Walk designated guardians to their emeralds; they stay until befriended,
     // defeated, or the emerald is removed.
     for (const spec of L.emeralds) {
@@ -1983,8 +2003,12 @@ export class Game {
     for (const pn of L.panels) {
       const o = M.buildDashPanel();
       o.position.set(...pn.p);
-      o.rotation.y = pn.yaw;
+      // RESTORE v17 (Г9): the terrain normal was computed here since v1 and never
+      // APPLIED — flat pads floated over one edge of every slope and sank into the
+      // other. Panels now lie flush: align to the normal, then yaw on the local Y.
       const n = new THREE.Vector3(); heightAt(pn.p[0], pn.p[2], n);
+      o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), n);
+      o.rotateY(pn.yaw);
       this.addEnt({ kind: "panel", pos: V(pn.p), obj: o, r: 2.4, dir: new THREE.Vector3(Math.sin(pn.yaw), 0, Math.cos(pn.yaw)) });
     }
     for (const dr of L.dashRings) {
@@ -2014,7 +2038,16 @@ export class Game {
       o.position.set(...em.p);
       const e = this.addEnt({ kind: "emerald", pos: V(em.p), obj: o, r: 2.0, id: em.id, name: em.name });
       if (em.cond !== "none" || em.id === 2 || em.id === 5) { const cage = M.buildCage(); cage.position.set(...em.p); this.scene.add(cage); e.cage = cage; }
-      e.alive = !this.save.emeralds[em.id];
+      // RESTORE v17 (owner report: TWO green emeralds): on load a gem revived
+      // unless it was in the LEGACY collected array — ignoring carried/banked/
+      // NPC-held/Eggman-held/in-transit ownership. Rouge holds the green, you
+      // reload, the world green respawns, you grab it → duplicates. Now a gem
+      // only spawns in the world if NOBODY owns it.
+      const socEm = this.save.social;
+      const ownedEm = this.save.emeralds[em.id] || socEm.carriedEmeralds.includes(em.id) ||
+        (socEm.bankEmeralds ?? []).includes(em.id) || socEm.npcEmeralds[String(em.id)] !== undefined ||
+        socEm.eggmanEmeralds.includes(em.id) || socEm.inTransitEmerald === em.id;
+      e.alive = !ownedEm;
       o.visible = e.alive;
       if (e.cage) e.cage.visible = e.alive && !this.emeraldSealOpen(em.id);
     }
@@ -3019,6 +3052,7 @@ export class Game {
     v.x = vx; v.z = vz;
     p.x += vx * h; p.z += vz * h;
     pushOut(p, v, 0.8);
+    this.blockLoopPlanes();
     speed = Math.hypot(v.x, v.z);
     const snap = 0.6 + speed * h * 1.4;
     const g = groundAt(p.x, p.z, oy + 1.3, speed > 24);
@@ -3064,6 +3098,7 @@ export class Game {
     }
     p.addScaledVector(v, h);
     pushOut(p, v, 0.8);
+    this.blockLoopPlanes();
     ceilingCheck(p, v);
     const speed = Math.hypot(v.x, v.z);
     const g = groundAt(p.x, p.z, p.y + 0.9, speed > 24 && v.y < 5);
@@ -3180,6 +3215,44 @@ export class Game {
   private checkWorldBounds() {
     if (this.state === "dead") return;
     if (Math.hypot(this.p.x, this.p.z) > 1250 || this.p.y < -40) { this.toast("Out of bounds!", "#faa"); this.respawn(); }
+  }
+
+  // RESTORE v17 (Г10): loop ribbons are SOLID across their plane — you can no
+  // longer stroll through a loop sideways. Running ALONG the track (the scripted
+  // entry) is exempt by velocity direction.
+  private loopWalls: { cx: number; cy: number; cz: number; nx: number; nz: number; r: number; y0: number; y1: number }[] | null = null;
+  private blockLoopPlanes() {
+    if (this.state === "loop" || this.state === "rail" || this.flight) return;
+    if (!this.loopWalls) {
+      this.loopWalls = [];
+      for (const path of paths) {
+        if (path.kind !== "loop") continue;
+        let cx = 0, cy = 0, cz = 0;
+        for (const q of path.pts) { cx += q.x; cy += q.y; cz += q.z; }
+        const m = path.pts.length; cx /= m; cy /= m; cz /= m;
+        const t0 = path.tan[0];
+        const nl = Math.hypot(t0.x, t0.z) || 1;
+        const nx = t0.z / nl, nz = -t0.x / nl;
+        let r = 0, y0 = Infinity, y1 = -Infinity;
+        for (const q of path.pts) { r = Math.max(r, Math.hypot(q.x - cx, q.y - cy, q.z - cz)); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); }
+        this.loopWalls.push({ cx, cy, cz, nx, nz, r, y0: y0 - 1.2, y1 });
+      }
+    }
+    for (const w of this.loopWalls) {
+      const dx = this.p.x - w.cx, dz = this.p.z - w.cz;
+      const dn = dx * w.nx + dz * w.nz;
+      if (Math.abs(dn) > 2.1) continue;
+      if (this.p.y < w.y0 || this.p.y > w.y1 + 1) continue;
+      const ax = dx - w.nx * dn, az = dz - w.nz * dn;
+      if (Math.hypot(ax, az, this.p.y - w.cy) > w.r + 1.2) continue;
+      const sp = Math.hypot(this.vel.x, this.vel.z);
+      const vn = this.vel.x * w.nx + this.vel.z * w.nz;
+      if (sp > 4 && Math.abs(vn) / sp < 0.5) continue; // бежит вдоль плоскости — это вход в петлю
+      const side = dn >= 0 ? 1 : -1;
+      const push = side * 2.1 - dn;
+      this.p.x += w.nx * push; this.p.z += w.nz * push;
+      if (vn * side < 0) { this.vel.x -= vn * w.nx; this.vel.z -= vn * w.nz; }
+    }
   }
 
   // ----- rails & loops -----
@@ -3674,13 +3747,33 @@ export class Game {
         if (owner) { this.openDialog(owner, `Welcome back. Need the bed, the stash, or just someone to talk to?`); return; }
       }
     }
-    // RESTORE v17 (Г11 rework): the shrine is a proper MENU now. The old [E] toggle
-    // auto-deposited EVERYTHING you carried and could never hand back more than one
-    // gem (take one → next [E] deposited it again). No more silent auto-banking.
+    // RESTORE v17 (вердикт владельца, сессия 23): НИКАКОГО меню у пьедестала.
+    // Зона СДАЧИ — весь пьедестал: [E] ставит все карманные камни. Зона ЗАБОРА —
+    // конкретный столбик: подойди к тому камню, который хочешь взять (<2.6u).
     if (Math.hypot(L.shrine[0] - this.p.x, L.shrine[2] - this.p.z) < 12) {
       const soc = this.save.social;
-      if (soc.carriedEmeralds.length || soc.bankEmeralds.length) {
-        this.openShrineDialog();
+      const pillar = soc.bankEmeralds.find((em) => this.shrineEms[em] &&
+        Math.hypot(this.shrineEms[em].position.x - this.p.x, this.shrineEms[em].position.z - this.p.z) < 2.6);
+      if (pillar !== undefined) {
+        soc.bankEmeralds = soc.bankEmeralds.filter((x) => x !== pillar);
+        if (!soc.carriedEmeralds.includes(pillar)) soc.carriedEmeralds.push(pillar);
+        soc.emeraldSightings = soc.emeraldSightings.filter((x) => x.emerald !== pillar);
+        if (this.shrineEms[pillar]) this.shrineEms[pillar].visible = this.save.emeralds[pillar];
+        this.burst(this.shrineEms[pillar].position.x, this.shrineEms[pillar].position.y, this.shrineEms[pillar].position.z, 18, EM_COLORS[pillar % 7], 9);
+        audio.play("emerald");
+        this.toast(`💠 Took the ${L.emeralds.find((x) => x.id === pillar)?.name ?? "emerald"} off its pillar (+4%/s boost regen).`, "#ffd23a");
+        this.persist();
+        return;
+      }
+      if (soc.carriedEmeralds.length) {
+        const n = soc.carriedEmeralds.length;
+        for (const em of soc.carriedEmeralds) if (this.shrineEms[em]) this.shrineEms[em].visible = true;
+        soc.bankEmeralds.push(...soc.carriedEmeralds);
+        soc.carriedEmeralds = [];
+        this.burst(L.shrine[0], L.shrine[1] + 4, L.shrine[2], 34, "#8fe8ff", 12);
+        audio.play("emerald");
+        this.toast(`🏛️ ${n} emerald(s) set on the shrine${soc.structures.some((x) => x.kind === "workshop" && x.owner === "tails" && x.built) ? " — shielded by Tails' workshop." : " — WARNING: no workshop shield!"}`, "#8fe8ff", true);
+        this.persist();
         return;
       }
     }
@@ -4049,33 +4142,6 @@ export class Game {
     this.openDialog(ownerEnt, line, undefined, this.buildingActs(st));
   }
 
-  // The plaza shrine is a virtual "building": buildingRef -1 (Г11 rework).
-  openShrineDialog() {
-    const host = this.ents.find((e) => e.npcId === "tails") ?? this.ents.find((e) => e.kind === "npc");
-    if (!host) return;
-    this.buildingRef = -1;
-    const shielded = this.save.social.structures.some((s) => s.kind === "workshop" && s.owner === "tails" && s.built);
-    this.openDialog(host, `🏛️ The plaza emerald shrine — ${shielded ? "shielded by Tails' workshop." : "UNSHIELDED: Eggman's machines can rob it!"}`, undefined, this.shrineActs());
-  }
-
-  private shrineActs(): Act[] {
-    const soc = this.save.social;
-    const out: Act[] = [];
-    const held = soc.carriedEmeralds.length, banked = soc.bankEmeralds.length;
-    if (held) {
-      const first = soc.carriedEmeralds[0];
-      out.push([`📥 Set ONE emerald on the shrine (${L.emeralds.find((x) => x.id === first)?.name ?? `#${first + 1}`})`,
-        "One gem settles into its socket with a hum.", "SHRINE:dep1"]);
-      if (held > 1) out.push([`📥 Set ALL ${held} carried emeralds on the shrine`, "The whole ring of sockets lights up.", "SHRINE:depall"]);
-    }
-    if (banked) {
-      out.push([`📤 Take ONE emerald off the shrine (${banked} banked)`, "The gem lifts free — +4%/s boost regen while carried.", "SHRINE:take1"]);
-      if (banked > 1) out.push([`📤 Take ALL ${banked} banked emeralds`, "The sockets go dark as you gather them up.", "SHRINE:takeall"]);
-    }
-    out.push(["Leave the shrine", "The gems hum quietly behind you.", "a+0 !"]);
-    return out;
-  }
-
   private buildingActs(st: { s: Structure }): Act[] {
     const soc = this.save.social;
     const s = st.s;
@@ -4118,8 +4184,8 @@ export class Game {
 
   // Walk the freshly-built root down the remembered label path so lists never go stale.
   private rebuildLevel(id: NPCId) {
-    const bst = this.buildingMenu && this.buildingRef !== null && this.buildingRef !== -1 ? this.structs.find((x) => x.s.id === this.buildingRef) : undefined;
-    let lvl = this.buildingMenu && this.buildingRef === -1 ? this.shrineActs() : bst ? this.buildingActs(bst) : this.rootLevel(id);
+    const bst = this.buildingMenu && this.buildingRef !== null ? this.structs.find((x) => x.s.id === this.buildingRef) : undefined;
+    let lvl = bst ? this.buildingActs(bst) : this.rootLevel(id);
     const stack: { level: Act[]; page: number }[] = [];
     for (const label of this.dlgPath) {
       const hit = lvl.find((a) => a[0] === label && a[3]?.length);
@@ -4258,7 +4324,7 @@ export class Game {
     // Gags & pranks (launches, punches into orbit, vandalism).
     if (t(/(?:^|\s)(?:P|L|PRANK:\S*)(?=\s|$)/)) return { kind: "gag", tag: "Gag", color: "#fff27a" };
     // Big mechanical super actions: construction, empire ops, emerald ops, faction moves.
-    if (t(/(?:^|\s)(?:BUILD[A-Z]*:?\S*|DESTROY:?\S*|ROB|TRUCE|REVERT|STEALMETAL|UNMETAL|TORNADO\S*|FLY\S*|BOMB|GIVEGEM:\S*|PROMISE:?\S*|FULFIL\S*|BANKEM|TAKEEM|EVACUATE|FESTIVAL|FIREWALL|FORESEE|FORTIFY|FREEZEUNITS|HACKUNIT|HEISTPARTS|INTERCEPT|INVESTIGATE|JAMMINES|PLEAD|RALLY|RECALL|SABOTAGE|SALVAGE|SCORCH|SHELTER|TOWTANK|WARPUNIT|DRONES|CHAOREPAIR|CANCELDELIVERY|BOUNTY|EGG[A-Z]+\S*|ORDER:\S*|PATROL:\S*|PACT:\S*|CONTRACT:\S*|EGGJOB:\S*|CONTEST:\S*|DELIVER:\S*|CALLNPC:\S*|CHARGEM:\S*|SHRINE:\S*|SPY:\S*|PERSUADE:\S*|G|T|W|M|D|S|H|E|X|R|C)(?=\s|$)/))
+    if (t(/(?:^|\s)(?:BUILD[A-Z]*:?\S*|DESTROY:?\S*|ROB|TRUCE|REVERT|STEALMETAL|UNMETAL|TORNADO\S*|FLY\S*|BOMB|GIVEGEM:\S*|PROMISE:?\S*|FULFIL\S*|BANKEM|TAKEEM|EVACUATE|FESTIVAL|FIREWALL|FORESEE|FORTIFY|FREEZEUNITS|HACKUNIT|HEISTPARTS|INTERCEPT|INVESTIGATE|JAMMINES|PLEAD|RALLY|RECALL|SABOTAGE|SALVAGE|SCORCH|SHELTER|TOWTANK|WARPUNIT|DRONES|CHAOREPAIR|CANCELDELIVERY|BOUNTY|EGG[A-Z]+\S*|ORDER:\S*|PATROL:\S*|PACT:\S*|CONTRACT:\S*|EGGJOB:\S*|CONTEST:\S*|DELIVER:\S*|CALLNPC:\S*|CHARGEM:\S*|SPY:\S*|PERSUADE:\S*|G|T|W|M|D|S|H|E|X|R|C)(?=\s|$)/))
       return { kind: "super", tag: "Super action", color: "#ff9a3a" };
     if (eff.includes("@")) return { kind: "story", tag: "Story", color: "#ff9ad0" };
     // Paying / handing something over (items, rings, debt, emeralds).
@@ -4660,30 +4726,6 @@ export class Game {
         if (!t) { this.toast("No hostile structures left standing.", "#ccc"); continue; }
         this.damageStructure(t, 9999, true);
         this.score += 2000;
-        continue;
-      }
-      if (tk.startsWith("SHRINE:")) {
-        // RESTORE v17 (Г11 rework): explicit deposit/withdraw, one or all.
-        const mode = tk.slice(7);
-        const dep = (em: number) => {
-          if (this.shrineEms[em]) this.shrineEms[em].visible = true;
-          if (!soc.bankEmeralds.includes(em)) soc.bankEmeralds.push(em);
-          this.burst(L.shrine[0], L.shrine[1] + 4, L.shrine[2], 20, EM_COLORS[em % 7], 9);
-        };
-        const wd = (em: number) => {
-          if (this.shrineEms[em]) this.shrineEms[em].visible = this.save.emeralds[em];
-          if (!soc.carriedEmeralds.includes(em)) soc.carriedEmeralds.push(em);
-          soc.emeraldSightings = soc.emeraldSightings.filter((x) => x.emerald !== em);
-          this.burst(L.shrine[0], L.shrine[1] + 4, L.shrine[2], 14, EM_COLORS[em % 7], 8);
-        };
-        if (mode === "dep1" && soc.carriedEmeralds.length) dep(soc.carriedEmeralds.shift()!);
-        else if (mode === "depall") { for (const em of soc.carriedEmeralds.splice(0)) dep(em); }
-        else if (mode === "take1" && soc.bankEmeralds.length) wd(soc.bankEmeralds.pop()!);
-        else if (mode === "takeall") { for (const em of soc.bankEmeralds.splice(0)) wd(em); }
-        audio.play("emerald");
-        const shielded = soc.structures.some((s) => s.kind === "workshop" && s.owner === "tails" && s.built);
-        this.toast(`🏛️ Shrine: ${soc.bankEmeralds.length} banked${shielded ? " (shielded)" : " (UNSHIELDED!)"} · ${soc.carriedEmeralds.length} carried`, "#8fe8ff");
-        this.persist();
         continue;
       }
       if (tk.startsWith("CHARGEM:")) {
@@ -6868,12 +6910,7 @@ export class Game {
   // ================= PROMPTS & HUD =================
   private updatePrompts() {
     let prompt = "";
-    // The shrine menu (buildingRef -1) is anchored to the SHRINE, not its host NPC —
-    // walking away from the shrine closes it, the host's position is irrelevant.
-    if (this.buildingMenu && this.buildingRef === -1) {
-      if (this.dialog && Math.hypot(L.shrine[0] - this.p.x, L.shrine[2] - this.p.z) > 16) this.dialog = null;
-    }
-    else if (this.dialog && ((this.dialog.npc.pos.distanceTo(this.p) > 14 && this.homeVisit === null) || this.dialog.npc.dueling)) this.dialog = null;
+    if (this.dialog && ((this.dialog.npc.pos.distanceTo(this.p) > 14 && this.homeVisit === null) || this.dialog.npc.dueling)) this.dialog = null;
     if (!this.dialog) {
       const plane = this.structs.find((st) => st.s.kind === "tornado" &&
         Math.hypot(st.s.x - this.p.x, st.s.z - this.p.z) < 9 && Math.abs(st.s.y - this.p.y) < 7);
@@ -6906,12 +6943,6 @@ export class Game {
         const eggHere = this.ents.find((e) => e.npcId === "eggman" && (e.koTimer ?? 0) <= 0 && e.pos.distanceTo(this.p) < 7.5);
         if (eggNear && !eggHere) prompt = `🥚 [E] Mess with the ${STRUCTURES[eggNear.s.kind as keyof typeof STRUCTURES].name}`;
       }
-      // RESTORE v17 (Б8): banking prompt at the ORIGINAL plaza shrine.
-      if (!prompt && Math.hypot(L.shrine[0] - this.p.x, L.shrine[2] - this.p.z) < 12) {
-        const held = this.save.social.carriedEmeralds.length, banked = this.save.social.bankEmeralds?.length ?? 0;
-        const shielded = this.save.social.structures.some((s) => s.kind === "workshop" && s.owner === "tails");
-        if (held || banked) prompt = `🏛️ [E] Emerald shrine — deposit / withdraw (${banked} banked${shielded ? ", shielded" : ", UNSHIELDED"} · ${held} carried)`;
-      }
         if (e.kind === "npc" && !e.dueling) {
           const id = e.npcId!;
           prompt = `[E] Interact with ${NPC_META[id].name} — ${getDynamicTitle(id, this.save.social)}`;
@@ -6919,6 +6950,16 @@ export class Game {
         else if (e.kind === "trial" && !this.challenge) { const tr = L.trials.find((x) => x.id === e.name)!; const b = this.save.trials[tr.id]; prompt = `[E] Time Trial: ${tr.name}  (Gold ${fmtTime(tr.medals[0])}${b !== undefined ? ` • Best ${fmtTime(b)}` : ""})`; }
         else if (e.kind === "blitz" && !this.challenge) { const bl = L.blitz.find((x) => x.id === e.name)!; const best = this.save.blitz[bl.id]; prompt = `[E] ${bl.name}: ${bl.target} badniks in ${bl.time}s${best !== undefined ? ` • Best ${fmtTime(best)}` : ""}`; }
         else if (e.kind === "glyph" && !this.save.glyphs[e.id]) prompt = "Hold [F] and run a circle around the Glyph Stone to awaken it";
+      }
+      // RESTORE v17 (Б8): banking prompt at the ORIGINAL plaza shrine.
+      if (!prompt && Math.hypot(L.shrine[0] - this.p.x, L.shrine[2] - this.p.z) < 12) {
+        const held = this.save.social.carriedEmeralds.length, banked = this.save.social.bankEmeralds?.length ?? 0;
+        const shielded = this.save.social.structures.some((s) => s.kind === "workshop" && s.owner === "tails");
+        const pill = this.save.social.bankEmeralds.find((em) => this.shrineEms[em] &&
+          Math.hypot(this.shrineEms[em].position.x - this.p.x, this.shrineEms[em].position.z - this.p.z) < 2.6);
+        if (pill !== undefined) prompt = `💠 [E] Take the ${L.emeralds.find((x) => x.id === pill)?.name ?? "emerald"} off this pillar`;
+        else if (held) prompt = `🏛️ [E] Set ${held} emerald(s) on the shrine (${banked} banked${shielded ? ", shielded" : ", UNSHIELDED"})`;
+        else if (banked) prompt = `🏛️ Walk up to a lit pillar to take its emerald (${banked} banked${shielded ? " · shielded" : " · UNSHIELDED"})`;
       }
       if (!prompt && this.charging) prompt = `Spin Dash charge ${Math.round(this.spinCharge * 100)}%`;
       if (!prompt && this.emeraldHintT > 0 && this.save.social.carriedEmeralds.length) prompt = `💠 Holding ${this.save.social.carriedEmeralds.length} Chaos Emerald(s) — bank them with Tails [E]`;
