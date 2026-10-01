@@ -51,6 +51,8 @@ interface Ent {
   greetCd?: number;  // пауза между приветствиями при подходе игрока
   barkPause?: number; // тишина между репликами над головой
   policySteerT?: number; // кадры, когда NPC ведёт emerald-политика (не патруль)
+  spinAnimT?: number;    // атакующий спин-прыжок (битвы NPC)
+  lungeX?: number; lungeZ?: number;
 }
 interface Particle { x: number; y: number; z: number; vx: number; vy: number; vz: number; life: number; max: number; size: number; c: THREE.Color; grav: number }
 interface Spill { pos: THREE.Vector3; vel: THREE.Vector3; life: number; alive: boolean; lost: boolean }
@@ -2739,6 +2741,7 @@ export class Game {
       this.masterHunterT.set(hunterId, cd);
       if (cd > 0) continue;
       this.masterHunterT.set(hunterId, 1.4);
+      this.npcAttackAnim(hunter, holder.pos);
       holder.hp = Math.max(0, (holder.hp ?? holder.maxHp ?? 8) - (hunterId === "knuckles" ? 2 : 1));
       hunter.bark = hunterId === "knuckles" ? "Give me back the Master Emerald!" : "That giant gem belongs in a better vault~";
       hunter.barkT = 4;
@@ -3446,6 +3449,13 @@ export class Game {
 
   // ---- МЕТАЛ-ИИ (обзор): периодически нападает на персонажей в дуэлях;
   // проигрыш → лежит сломанный (Эггман или ремонтник забирают) или быстро бежит.
+  // Спин-прыжок атакующего NPC — «как у Соника» (обзор).
+  private npcAttackAnim(e: Ent, target: THREE.Vector3) {
+    e.spinAnimT = 0.45;
+    e.lungeX = (target.x - e.pos.x) * 0.6;
+    e.lungeZ = (target.z - e.pos.z) * 0.6;
+  }
+
   metalAtkT = 70;
   metalVictim: NPCId | null = null;
   metalHitT = 0;
@@ -3482,6 +3492,8 @@ export class Game {
     this.metalHitT -= dt;
     if (this.metalHitT > 0) return;
     this.metalHitT = 1.3;
+    this.npcAttackAnim(metal, victim.pos);
+    if ((victim.hp ?? 1) > 2) this.npcAttackAnim(victim, metal.pos);
     metal.hp = metal.hp ?? NPC_META.metal.maxHp;
     victim.hp = victim.hp ?? victim.maxHp ?? NPC_META[this.metalVictim].maxHp;
     victim.hp -= 2;
@@ -5613,9 +5625,12 @@ export class Game {
         // которой Эггман выберет следующую жертву рейда.
         const vlist = (["tails", "knuckles", "amy", "cream", "big", "vector"] as NPCId[]).filter((v) => soc.rel[v].affinity > -40);
         const next = soc.units[0]?.target ?? (vlist.length ? vlist[Math.floor(this.playTime / 30) % vlist.length] : "tails");
-        this.toast(`🔮 Silver's vision: Eggman's next target is ${NPC_META[next as NPCId]?.name ?? next}. Get there first.`, "#3ff0ff", true);
+        const nName = NPC_META[next as NPCId]?.name ?? next;
+        this.toast(`🔮 Silver's vision: Eggman's next target is ${nName}. Get there first.`, "#3ff0ff", true);
         this.score += 600;
-        continue;
+        // обзор: ответ в самом ОКНЕ диалога, с конкретным именем
+        this.renderDialog(npc, `The timeline trembles... I see Egg machines converging on ${nName.toUpperCase()}! Warn them — or be there first, Sonic!`, "Who does Eggman strike next, Silver?");
+        return;
       }
       if (tk === "SCORCH") {
         let burned = 0;
@@ -6768,6 +6783,20 @@ export class Game {
         case "trial": case "blitz": { const ic = e.obj.getObjectByName("icon"); if (ic) ic.rotation.y += dt * 2; e.obj.visible = !this.challenge; break; }
         case "checkpoint": { if (e.timer > 0) { e.timer -= dt; const b = e.obj.getObjectByName("ball"); if (b) b.parent!.rotation.y += dt * 20; } break; }
         case "npc": {
+          if ((e.spinAnimT ?? 0) > 0) {
+            // спин-прыжок: дуга к цели + вращение клубком
+            e.spinAnimT! -= dt;
+            const k = 1 - Math.max(0, e.spinAnimT!) / 0.45;
+            const arc = Math.sin(k * Math.PI) * 1.7;
+            e.pos.x += (e.lungeX ?? 0) * (dt / 0.45);
+            e.pos.z += (e.lungeZ ?? 0) * (dt / 0.45);
+            const gyA = Math.max(heightAt(e.pos.x, e.pos.z), 0);
+            e.pos.y = gyA + 1 + arc;
+            e.obj.position.set(e.pos.x, gyA + arc, e.pos.z);
+            e.obj.rotation.x += dt * 24;
+            if (e.spinAnimT! <= 0) e.obj.rotation.x = 0;
+            break;
+          }
           if ((e.policySteerT ?? 0) > 0) { e.policySteerT! -= dt; break; } // ведёт emerald-политика
           // RESTORE v17 (обзор): собеседник останавливается и смотрит на Соника —
           // никакого убегания посреди разговора.
