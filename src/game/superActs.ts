@@ -263,7 +263,8 @@ export function superTree(id: string, aff: number, ctx: SuperCtx): Act[] {
         kids.push(["⛏️ Authorize an Egg Mine (7 parts)", "More mines, more parts, more GLORY!", "EGGJOB:mine rep-5", undefined, R("eggstock:7")]);
         kids.push(["🏗️ Authorize a Robot Factory (12 parts, 4 cores, 1 drive)", "An assembly line for my mechanical legions!", "EGGJOB:factory rep-12", undefined, R("eggstock:12", "eggcore:4", "eggdrive:1", "nost:factory:any")]);
         kids.push(["🔫 Authorize an Egg Turret (8 parts, 2 cores)", "I'll fly out and choose the nastiest angle!", "EGGJOB:turret rep-8", undefined, R("eggstock:8", "eggcore:2")]);
-        kids.push(["🏠 Let Eggman build his own villa (6 parts)", "Even a tyrant deserves a hot tub!", "EGGJOB:house", undefined, R("eggstock:6", "nost:house:eggman")]);
+        // Вилла Эггмана теперь — СЮЖЕТНАЯ АРКА (скам века): предлагается самим
+        // Эггманом в его диалоге (VILLA:start). Прямой контракт удалён.
       }
     }
     kids.push(["🛠️ Where do resources come from?", isE ? "Base first. Mines produce parts. Bases produce cores. Upgraded bases synthesize Chaos Drives. Factories spend all three." : "Badniks drop cores; I turn cores into parts. Rocks hide a few too. Or trade me a Chaos Drive.", "a+1"]);

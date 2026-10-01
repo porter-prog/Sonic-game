@@ -147,6 +147,7 @@ export function loadSave(): SaveData {
         cagedEmeralds: s.social?.cagedEmeralds ?? [],
         brokenSeals: s.social?.brokenSeals ?? [], extraSeals: s.social?.extraSeals ?? [],
         metalDown: s.social?.metalDown ?? null,
+        villaArc: s.social?.villaArc ?? null,
       },
     };
   } catch { return d; }

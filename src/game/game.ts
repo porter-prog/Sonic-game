@@ -2463,6 +2463,7 @@ export class Game {
     this.updateFieldCages(dt);
     this.updateSealCracking(dt);
     this.updateMetalAI(dt);
+    this.updateVillaArc(dt);
     this.eggmanRoam(dt);
     this.updateMasterHunters(dt);
     this.updateGuardian(dt);
@@ -3445,6 +3446,72 @@ export class Game {
   private checkWorldBounds() {
     if (this.state === "dead") return;
     if (Math.hypot(this.p.x, this.p.z) > 1250 || this.p.y < -40) { this.toast("Out of bounds!", "#faa"); this.respawn(); }
+  }
+
+  // ==================== АРКА «ВИЛЛА ЭГГМАНА» ====================
+  private updateVillaArc(dt: number) {
+    const soc = this.save.social;
+    const arc = soc.villaArc;
+    if (!arc || arc.stage >= 5) return;
+    arc.t += dt;
+    if (arc.stage === 1) {
+      // ждём, пока Эггман «построит» виллу — в совершенно другом месте
+      const house = soc.structures.find((x) => x.kind === "house" && x.owner === "eggman" && x.built && x.id >= arc.sinceSeq);
+      if (house) {
+        arc.houseId = house.id; arc.stage = 2; arc.t = 0;
+        this.notice("🏖️ Стройплощадки у базы НЕТ. Только табличка: «Egg Real Estate Ltd. Оплачено инвестором». Вилла построена... где-то ещё.", "#ffd23a");
+        this.notice("💡 Вектор из Chaotix берётся за такие дела. За скромный гонорар.", "#8fe8ff");
+        addWorldEvent(soc, "Eggman scammed Sonic with the villa deal — built it somewhere else entirely.");
+        const egg = this.ents.find((e) => e.npcId === "eggman");
+        if (egg) { egg.bark = "OHOHO! Инвестиции — это РИСК, ёжик!"; egg.barkT = 12; }
+      } else if (arc.t > 120) { arc.stage = 2; arc.t = 0; } // страховка от зависания
+      return;
+    }
+    if (arc.stage === 2) return; // ждём найма Вектора (VILLA:investigate)
+    if (arc.stage === 2.5) {
+      // Вектор идёт к вилле «изучать бумаги»
+      const vec = this.ents.find((e) => e.npcId === "vector");
+      const house = soc.structures.find((x) => x.id === arc.houseId);
+      if (!vec || !house) { arc.stage = 3; arc.t = 0; return; }
+      const d = Math.hypot(vec.pos.x - house.x, vec.pos.z - house.z);
+      if (d > 10) { this.escortWalk(vec, house.x, house.z, 13, dt); vec.pos.y = Math.max(heightAt(vec.pos.x, vec.pos.z), 0) + 1; vec.obj.position.set(vec.pos.x, vec.pos.y - 1, vec.pos.z); }
+      else if (arc.t > 6) {
+        arc.stage = 3; arc.t = 0;
+        vec.bark = "Дело раскрыто! Вилла оформлена на офшор «Egg Real Estate Ltd»!"; vec.barkT = 14;
+        this.notice("🔍 Вектор НАШЁЛ виллу (смотри Buildings-меню). Два пути: подговорить соседей на «новоселье» (Эми) или прижать Эггмана уликами.", "#7dffb0");
+        addWorldEvent(soc, "Vector traced Eggman's villa to an offshore shell company.");
+      }
+      return;
+    }
+    if (arc.stage === 3.5) {
+      // Соседи идут на новоселье → Эггман панически взрывает виллу
+      const house = soc.structures.find((x) => x.id === arc.houseId);
+      const st = this.structs.find((x) => x.s.id === arc.houseId);
+      if (!house || !st) { arc.stage = 4; arc.t = 0; return; }
+      const amy = this.ents.find((e) => e.npcId === "amy");
+      const cream = this.ents.find((e) => e.npcId === "cream");
+      for (const n of [amy, cream]) {
+        if (!n) continue;
+        const d = Math.hypot(n.pos.x - house.x, n.pos.z - house.z);
+        if (d > 14) { n.roamTarget = { x: house.x + 6, z: house.z + 6 }; n.roamT = 60; }
+      }
+      const bothNear = amy && cream && Math.hypot(amy.pos.x - house.x, amy.pos.z - house.z) < 16 && Math.hypot(cream.pos.x - house.x, cream.pos.z - house.z) < 16;
+      if (bothNear || arc.t > 90) {
+        for (let i = 0; i < 4; i++) this.burst(house.x + (i - 1.5) * 4, house.y + 4 + i * 2, house.z, 50, i % 2 ? "#ff9030" : "#ffd23a", 18);
+        audio.play("boss"); this.camShake = 0.9;
+        this.damageStructure(st, 999999, false);
+        if (amy) { amy.bark = "ОНА ВЗОРВАЛАСЬ?! Мы только печенье принесли!!"; amy.barkT = 14; }
+        if (cream) { cream.bark = "М-мистер Соник... дом сделал БУМ..."; cream.barkT = 14; }
+        const egg = this.ents.find((e) => e.npcId === "eggman");
+        if (egg) { egg.bark = "Никаких соседей! НИКАКИХ СВИДЕТ— то есть, какая трагедия!"; egg.barkT = 14; }
+        this.notice("💥 Эггман ВЗОРВАЛ виллу при виде соседей! И... она была ЗАСТРАХОВАНА. Двойной скам!", "#ff4040");
+        this.notice("⚖️ Вектор: «Страховое мошенничество. Теперь это УГОЛОВНОЕ дело. Прижми его, Соник!»", "#7dffb0");
+        addWorldEvent(soc, "Eggman blew up his own scam villa in front of the neighbours and pocketed the insurance.");
+        arc.stage = 4; arc.t = 0;
+        this.persist();
+      }
+      return;
+    }
   }
 
   // ---- МЕТАЛ-ИИ (обзор): периодически нападает на персонажей в дуэлях;
@@ -4471,6 +4538,40 @@ export class Game {
         villain ? "Are you SERIOUS? Hand it over before you change your mind!" : "You'd trust me with one of those?",
         "", giveActs]);
     }
+    // ==================== АРКА «ВИЛЛА ЭГГМАНА» — опции по стадиям ====================
+    const varc = soc.villaArc;
+    if (id === "eggman") {
+      if (!varc && !soc.structures.some((x) => x.kind === "house" && x.owner === "eggman")) {
+        root.push(["🏖️ Инвестировать в виллу Эггмана (6 запчастей — «надёжно, как банк»)",
+          "OHOHO! Эксклюзивное предложение! Вилла у базы, вид на шахту, фундамент из ЧЕСТНОСТИ!",
+          "VILLA:start", undefined, "item:parts:6"]);
+      } else if (varc && varc.stage >= 3 && varc.stage < 5) {
+        const strong = varc.stage >= 4;
+        root.push([strong ? "⚖️ Прижать уликами: страховое мошенничество (дело Chaotix)" : "⚖️ Прижать уликами: офшор «Egg Real Estate» (дело Chaotix)",
+          strong ? "К-какие улики?! Это был... контролируемый снос! ПО ФЭН-ШУЮ!" : "Бумажки? У МЕНЯ? Докажи... ох, ты ДОКАЗАЛ.",
+          `PERSUADE:${strong ? 30 : 45} VILLA:confront`]);
+        root.push(["🤝 «Схема рабочая. Я в деле» (войти в долю)",
+          "...Ёжик. ПАРТНЁР. Я сейчас прослезлюсь от гордости за твоё падение.",
+          "VILLA:joinin"]);
+        root.push(["💛 Простить за «урок бизнеса»",
+          "Что значит «прощаю»?! Так не... это не по сценарию!..",
+          "VILLA:forgive"]);
+      } else if (varc && varc.stage >= 1 && varc.stage < 3) {
+        root.push(["🏖️ «Где моя вилла, Эггман?»",
+          "Строится! В... экологически перспективном районе! Инвестор не должен видеть процесс — это сглаз!",
+          "a+0"]);
+      }
+    }
+    if (id === "vector" && varc && varc.stage === 2) {
+      root.push(["🔍 Нанять Chaotix: найти виллу-призрак (30 колец)",
+        "Офшор? Пропавшая недвижимость? Сочный скам?! СТАВКА ДВОЙНАЯ— то есть, 30 колец, по тарифу!",
+        "VILLA:investigate", undefined, "item:rings:30"]);
+    }
+    if (id === "amy" && varc && varc.stage >= 3 && varc.stage < 3.5) {
+      root.push(["🏘️ «Тут новый дом по соседству... сходите с Крим на новоселье?»",
+        "ОБОЖАЮ новоселья! Печенье, цветы, знакомство с— стоп, чей это дом?",
+        "VILLA:neighbors"]);
+    }
     // RESTORE (обзор): просьба помочь атакованному — NPC может ОТКАЗАТЬСЯ.
     if (soc.units.length && id !== "eggman" && id !== "metal") {
       const victimId = soc.units[0].target as NPCId;
@@ -4751,7 +4852,7 @@ export class Game {
     // Gags & pranks (launches, punches into orbit, vandalism).
     if (t(/(?:^|\s)(?:P|L|PRANK:\S*)(?=\s|$)/)) return { kind: "gag", tag: "Gag", color: "#fff27a" };
     // Big mechanical super actions: construction, empire ops, emerald ops, faction moves.
-    if (t(/(?:^|\s)(?:BUILD[A-Z]*:?\S*|DESTROY:?\S*|ROB|TRUCE|REVERT|STEALMETAL|UNMETAL|TORNADO\S*|FLY\S*|BOMB|GIVEGEM:\S*|PROMISE:?\S*|FULFIL\S*|BANKEM|TAKEEM|EVACUATE|FESTIVAL|FIREWALL|FORESEE|FORTIFY|FREEZEUNITS|HACKUNIT|HEISTPARTS|INTERCEPT|INVESTIGATE|JAMMINES|PLEAD|RALLY|RECALL|SABOTAGE|SALVAGE|SCORCH|SHELTER|TOWTANK|WARPUNIT|DRONES|CHAOREPAIR|CANCELDELIVERY|BOUNTY|EGG[A-Z]+\S*|ORDER:\S*|PATROL:\S*|PACT:\S*|CONTRACT:\S*|EGGJOB:\S*|CONTEST:\S*|DELIVER:\S*|CALLNPC:\S*|CHARGEM:\S*|ROUGEBREAK|SILVERSEAL|SPY:\S*|PERSUADE:\S*|G|T|W|M|D|S|H|E|X|R|C)(?=\s|$)/))
+    if (t(/(?:^|\s)(?:BUILD[A-Z]*:?\S*|DESTROY:?\S*|ROB|TRUCE|REVERT|STEALMETAL|UNMETAL|TORNADO\S*|FLY\S*|BOMB|GIVEGEM:\S*|PROMISE:?\S*|FULFIL\S*|BANKEM|TAKEEM|EVACUATE|FESTIVAL|FIREWALL|FORESEE|FORTIFY|FREEZEUNITS|HACKUNIT|HEISTPARTS|INTERCEPT|INVESTIGATE|JAMMINES|PLEAD|RALLY|RECALL|SABOTAGE|SALVAGE|SCORCH|SHELTER|TOWTANK|WARPUNIT|DRONES|CHAOREPAIR|CANCELDELIVERY|BOUNTY|EGG[A-Z]+\S*|ORDER:\S*|PATROL:\S*|PACT:\S*|CONTRACT:\S*|EGGJOB:\S*|CONTEST:\S*|DELIVER:\S*|CALLNPC:\S*|CHARGEM:\S*|ROUGEBREAK|SILVERSEAL|VILLA:\S*|SPY:\S*|PERSUADE:\S*|G|T|W|M|D|S|H|E|X|R|C)(?=\s|$)/))
       return { kind: "super", tag: "Super action", color: "#ff9a3a" };
     if (eff.includes("@")) return { kind: "story", tag: "Story", color: "#ff9ad0" };
     // Paying / handing something over (items, rings, debt, emeralds).
@@ -5171,6 +5272,77 @@ export class Game {
         addWorldEvent(soc, `${NPC_META[id].name} rushed to defend ${NPC_META[victimId].name}.`);
         this.renderDialog(npc, "On it. Keep Eggman busy on your end!", "Thank you! Go, go!");
         return;
+      }
+      if (tk.startsWith("VILLA:")) {
+        const vm = tk.slice(6);
+        if (vm === "start") {
+          if (!this.takeItem("parts", 6)) { this.persuadeFailed = "Нужно 6 запчастей — «стройматериалы инвестора»"; return; }
+          soc.villaArc = { stage: 1, t: 0, houseId: -1, sinceSeq: soc.structSeq };
+          // Эггман летит строить... по REMOTE-тактике — максимально далеко от глаз
+          const old = soc.eggmanTactic;
+          soc.eggmanTactic = "remote";
+          this.queueBuildJob("eggman", "house");
+          soc.eggmanTactic = old;
+          this.notice("🏖️ Сделка заключена! Эггман обещает виллу «вот прямо тут, у базы». Он уже... улетел. Куда-то.", "#ffd23a");
+          addWorldEvent(soc, "Sonic invested 6 parts into Eggman's villa project. What could go wrong.");
+          this.renderDialog(npc, "OHOHO! Мудрейшая инвестиция! Вилла будет ЗДЕСЬ... в некотором смысле слова «здесь». Подпиши тут, тут и ВОТ ТУТ.", "Держи 6 запчастей. Только строй честно!");
+          this.persist();
+          return;
+        }
+        if (vm === "investigate") {
+          if (soc.villaArc?.stage !== 2) { this.persuadeFailed = "Пока нечего расследовать"; return; }
+          soc.villaArc.stage = 2.5; soc.villaArc.t = 0;
+          this.notice("🔍 Chaotix взялись за дело — Вектор пошёл по бумажному следу.", "#7dffb0");
+          this.renderDialog(npc, "Офшоры, подставные фирмы... ОБОЖАЮ такие дела! Жди — найду твою виллу до заката.", "Вот 30 колец. Найди, куда он дел мою виллу!");
+          this.persist();
+          return;
+        }
+        if (vm === "neighbors") {
+          if (!soc.villaArc || soc.villaArc.stage < 3 || soc.villaArc.stage >= 4) { this.persuadeFailed = "Сначала пусть Вектор найдёт виллу"; return; }
+          soc.villaArc.stage = 3.5; soc.villaArc.t = 0;
+          this.notice("🏘️ Эми и Крим пошли на «новоселье» с печеньем. Эггман будет В ВОСТОРГЕ.", "#ff9ad0");
+          this.renderDialog(npc, "Новоселье?! Я испеку печенье! Крим, бери цветы — идём знакомиться с соседом!", "Эми, тут новый дом по соседству... сходите с Крим, поздравьте владельца?");
+          this.persist();
+          return;
+        }
+        if (vm === "confront") {
+          const strong = (soc.villaArc?.stage ?? 0) >= 4;
+          this.giveItem("parts", strong ? 24 : 18);
+          soc.reputation = clamp(soc.reputation + 8, -100, 100);
+          rel.affinity = clamp(rel.affinity - 12, -100, 100);
+          rel.mood = clamp((rel.mood ?? 0) - 1, -3, 3);
+          if (soc.villaArc) soc.villaArc.stage = 5;
+          this.notice(`⚖️ Эггман выплатил «добровольную компенсацию»: ${strong ? 24 : 18} запчастей!`, "#7dffb0");
+          addWorldEvent(soc, strong ? "Cornered over insurance fraud, Eggman paid Sonic back fourfold." : "Eggman paid Sonic back threefold over the villa scam.");
+          this.renderDialog(npc, strong ? "ХОРОШО! ХОРОШО! Вот компенсация! Но имей в виду — ЮРИДИЧЕСКИ это был перформанс!" : "Подумаешь, бумаги... Вот твои запчасти, зануда. С процентами. ДОВОЛЕН?!", "Улики на столе, Эггман. Платить будем?");
+          this.persist();
+          return;
+        }
+        if (vm === "joinin") {
+          this.addRings(150);
+          soc.reputation = clamp(soc.reputation - 20, -100, 100);
+          rel.affinity = clamp(rel.affinity + 18, -100, 100);
+          if (soc.villaArc) soc.villaArc.stage = 5;
+          const base = soc.structures.find((x) => x.kind === "base" && x.owner === "eggman" && x.built);
+          if (base) this.queueBuildJob("eggman", "house", null, { x: base.x + 30, z: base.z + 10 });
+          this.notice("🤝 Ты вошёл в долю! «Egg Palms Resort» уже строится у базы. Совесть продана по рыночной цене.", "#ffd23a");
+          addWorldEvent(soc, "Sonic became a silent partner in Eggman's real-estate empire. The island noticed.");
+          this.renderDialog(npc, "ОХОХО! Добро пожаловать в «Egg Real Estate», ПАРТНЁР! Твоя доля — 150 колец. Первый урок: страховка — это ВТОРОЙ доход!", "Знаешь что... а схема-то рабочая. Я в деле.");
+          this.persist();
+          return;
+        }
+        if (vm === "forgive") {
+          rel.affinity = clamp(rel.affinity + 22, -100, 100);
+          rel.mood = 3;
+          this.giveItem("badnikcore", 2);
+          if (soc.villaArc) soc.villaArc.stage = 5;
+          this.notice("💛 Эггман... растроган?! Подарил два бадник-ядра. Мир стал чуточку страннее.", "#ffd23a");
+          addWorldEvent(soc, "Sonic forgave the villa scam. Eggman was visibly moved and briefly considered honesty.");
+          this.renderDialog(npc, "Ты... ПРОЩАЕШЬ меня?! Кхм. В глаз попала смазка. ДЕРЖИ два ядра и НИКОМУ об этом!", "Считай это уроком бизнеса, Эггман. Забыли.");
+          this.persist();
+          return;
+        }
+        continue;
       }
       if (tk === "ROUGEBREAK") {
         // Руж вскрывает ближайшую печать (в радиусе 30).

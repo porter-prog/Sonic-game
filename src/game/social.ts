@@ -126,6 +126,9 @@ export interface SocialSave {
   brokenSeals: number[];   // печати, взломанные (Руж/Эггман)
   extraSeals: number[];    // печати, поставленные Сильвером
   metalDown: { x: number; z: number } | null; // сломанный Метал ждёт эвакуации
+  // СЮЖЕТНАЯ АРКА «ВИЛЛА ЭГГМАНА» (скам века): 1=скам запущен, 2=вилла построена
+  // «не там», 3=Вектор нашёл её, 4=взорвана при соседях (страховка!), 5=развязка.
+  villaArc: { stage: number; t: number; houseId: number; sinceSeq: number } | null;
   tacticLosses: number;         // потери зданий при текущей тактике
   baseProduction: Record<string, number>;
   factoryProduction: Record<string, number>;
@@ -245,6 +248,7 @@ export function defaultSocial(): SocialSave {
     brokenSeals: [],
     extraSeals: [],
     metalDown: null,
+    villaArc: null,
     tacticLosses: 0,
     factoryProduction: {},
   };
