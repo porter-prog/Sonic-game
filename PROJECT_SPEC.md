@@ -1,310 +1,224 @@
-# PROJECT SPEC — «Sonic Open Zone» (эталон финального проекта)
+# SONIC OPEN ZONE — Standalone Project Plan / Mega-Prompt
 
-> **Назначение документа.** Это самодостаточная спецификация проекта для передачи
-> любой ИИ-модели. Она описывает, **как должен выглядеть и вести себя финальный
-> проект**: мир, механики, системы, контент и жёсткие вердикты владельца.
-> Если код расходится с этим документом — прав документ (кроме случаев, когда
-> владелец явно изменил решение позже).
->
-> Сопутствующие документы в репозитории:
-> - `OWNER_SPEC.md` — дословные промпты владельца всех версий (v1–v16) + вердикты;
-> - `RESTORE.md` — журнал реставрации и скоркард реализации против спеки;
-> - `BUGS.md` — таблица багов финального обзора (Г1–Г43, все закрыты).
+> Give this entire document to an AI model as a single prompt. It describes WHAT
+> the final game must be — not how any existing codebase implements it. Any
+> tech choices below are recommendations, not requirements, unless marked MUST.
 
 ---
 
-## 1. Что это за проект
+Build a **3D low-poly open-zone Sonic the Hedgehog fan game** that runs in the
+browser as a single-page web app. One big island, free exploration, living NPCs
+from the Sonic universe with a deep social simulation, and an autonomous
+**Eggman RTS layer** that builds, produces robots and hunts Chaos Emeralds in
+real time while the player plays. The player is Sonic.
 
-Однофайловая по духу, но модульная по коду **3D open-zone игра про Соника** в
-браузере: низкополигональный остров, свободное перемещение, живые NPC из
-вселенной Sonic с глубокой социальной симуляцией, и **асимметричный RTS-слой
-Эггмана**, который в реальном времени строит базу, добывает ресурсы, производит
-роботов и охотится за Изумрудами Хаоса. Игрок — Соник; он бегает, дерётся,
-болтает, интригует, женится, разводится, ловит Эггмана на скаме и защищает
-изумруды.
+Recommended stack: TypeScript + Three.js, any bundler. All 3D models are simple
+procedural low-poly meshes (no external assets). The game MUST run fully
+client-side with no server.
 
-Ключевой принцип владельца: **никакого филлера**. Каждый диалог, каждая опция и
-каждый квест — уникальны и осмысленны; генеративные «болванки» сведены к
-минимуму (см. §11).
+**Core design principle (MUST): no filler content.** Every dialog line, option
+and quest is unique, hand-written and meaningful. Never generate grids of
+templated interactions. Fewer, richer interactions always beat many shallow ones.
 
-## 2. Технологический стек и структура
+---
 
-- **Stack:** TypeScript + Three.js + React (UI-обвязка) + Vite + Tailwind.
-  Сборка: `npm run dev` / `npm run build`; проверка типов: `./node_modules/.bin/tsc`.
-- **Структура `src/`:**
+## 1. THE WORLD
 
-| Файл | Содержимое |
-|---|---|
-| `game/game.ts` (~8300 строк) | Ядро: игровой цикл, физика Соника, ИИ всех NPC и Эггмана, диалоговое дерево `rootLevel`, исполнители DSL-токенов, `evalReq` (гейты опций), тикеры систем (`updateVillaArc`, `updateMetalAI`, `updateSealCracking`, `updateFieldCages`, `updateShrineCable` и др.), QA-хук `__qa` |
-| `game/social.ts` | Единый стейт мира `social`: отношения, экономика, структуры, юниты, изумруды, арки (полный список полей — §14) |
-| `game/dialogDb.ts` | Базы реплик: `GREETS` и `REFUSALS` — по **20+ уникальных реплик на каждого из 12 персонажей** |
-| `game/acts.ts` + `actsA..F.ts` | Рукописные уникальные активности/сценки с персонажами |
-| `game/superActs.ts` | Крупные сюжетные цепочки (контракты, война, свадьбы и т.п.) |
-| `game/genActs.ts` | Сжатый генеративный слой (§11) |
-| `game/quests.ts` | Квесты и трекер |
-| `game/layout.ts` | Раскладка острова: дороги, пружины, дуги колец, петли, рельсы |
-| `game/models.ts` | Все процедурные 3D-модели (дома, ангар, шахта-бур, кольцо печати и пр.) |
-| `game/world.ts`, `terrain.ts` | Генерация острова, вода, рельеф |
-| `game/save.ts` | Сейв/лоад + миграции + `exportSaveText`/`importSaveText` |
-| `game/input.ts`, `audio.ts`, `inventory.ts`, `utils.ts` | Ввод, звук, инвентарь, утилиты |
-| `App.tsx` | React-HUD, меню, модалка Export/Import Save |
+- One island open zone: a central plaza with an ancient emerald altar, each
+  character's themed house spread around the island, roads connecting them,
+  beaches, hills, a mountain, water around and inside the island.
+- Decorations and gameplay objects scattered across the world: rings and ring
+  arcs, springs, dash rings, grind rails, loops, bumpers, item monitors
+  (speed / shield / invincibility), checkpoints, red star rings, breakable
+  rocks, little Chao wandering near water, hostile badniks (motobugs, buzzers)
+  in the wild.
+- Day/night cycle. At night most characters go home and stay there until late
+  morning.
 
-## 3. Мир и передвижение
+## 2. SONIC: MOVEMENT & COMBAT
 
-- Остров-open-zone: плаза с алтарём в центре, дома персонажей, дороги, пляжи,
-  горы, вода (Эггман **не может строить на воде/под водой**).
-- Соник: бег, прыжок, хоминг-атака, спин, **буст с гистерезисом** (замок до 15%
-  шкалы — буст не «дребезжит» на границе).
-- **Пружины и дуги колец:** полевые дуги (вне дорог) усилены (сила 78) — владелец
-  дважды требовал усиливать именно полевые; пружины бустят по нормали поверхности.
-- **Петли (loops):** проходимы в обе стороны (`loopDir ±1`, вход с любого конца);
-  коллизия — «тор-лента», у локальной земли стенка отпускает игрока.
-- Рельсы-гринды, бамперы, дэш-кольца, мониторы, чао, red rings, чекпоинты.
-- Смерть игрока/персонажа: теряет кольца/изумруды, респаун у своего дома.
-- День/ночь: большинство NPC к ночи уходят домой и сидят там до позднего утра.
+- Fast run with acceleration, jump, spin/homing attack on nearby enemies,
+  a **boost meter** (boost drains it, rings refill it). Add hysteresis so boost
+  doesn't flicker on/off at the threshold.
+- Springs launch along the surface normal. Field springs and ring arcs far from
+  roads must be strong enough to feel spectacular.
+- **Loops must be runnable in BOTH directions**, entered from either end, and
+  must never trap the player in their collision.
+- Grind rails with balance-free simple grinding.
+- Taking a hit scatters rings; with zero rings you lose a life. On death the
+  player (and any NPC that "dies") respawns at their home and drops carried
+  rings/emeralds.
 
-## 4. Персонажи
+## 3. CHARACTERS
 
-12 NPC + Соник: **Tails, Knuckles, Amy, Shadow, Eggman, Rouge, Metal Sonic,
-Big, Blaze, Silver, Vector, Cream.** У каждого — свой дом, цвета, титул, роль:
+Twelve NPCs besides Sonic: **Tails, Knuckles, Amy, Shadow, Eggman, Rouge,
+Metal Sonic, Big, Blaze, Silver, Vector, Cream.** Each has a home, a color
+scheme, a personality and a distinct role:
 
-- **Tails** — мастерская (workshop) с апгрейдами T1→T3: взлётка (Торнадо спаунится
-  **только** на взлётке или на её будущем месте), турель на финальном тире,
-  интерьер с мебелью, по дому можно ходить. Тейлз сам чинит постройки.
-- **Knuckles** — страж Master Emerald: **90–95 % времени патрулирует вплотную к
-  алтарю Master Emerald**; уходит искать его только если украден.
-- **Rouge** — бродит у своего дома и дома Наклза; охотница за сокровищами: именно
-  она (не Наклз) ходит за чаос-камнями; умеет **вскрывать печати** (§8).
-- **Silver** — умеет ставить **time-lock печать** (SILVERSEAL), честный **FORESEE**
-  (предсказывает реальную текущую цель Эггмана и называет её по имени в диалоге)
-  и **REVERT/undo** — отмена только человекочитаемых «деяний».
-- **Eggman** — живёт на вилле (вилла — контент, см. арку §10); RTS-слой §7.
-- **Metal Sonic** — собственный ИИ (§7.5).
-- Остальные (Amy, Shadow, Big, Blaze, Vector, Cream) — свободно бродят, дерутся
-  с роботами при встрече, подбирают изумруды, сбегаются на ралли при атаках.
-- «Домоседы» (Tails, Big, Knuckles) почти не покидают дом без причины.
+- **Tails** — engineer. His workshop upgrades through 3 tiers: it gains a
+  runway, interior furniture you can actually walk through, and a defense
+  turret at max tier. The Tornado plane only ever spawns on the runway (or the
+  spot where the runway will be). Tails can repair damaged buildings.
+- **Knuckles** — guardian. The Master Emerald sits on its own shrine;
+  **Knuckles patrols right next to it 90–95% of the time** and only leaves to
+  hunt it down if it is stolen.
+- **Rouge** — treasure hunter. Roams near her home and Knuckles' shrine. SHE is
+  the one who goes hunting for Chaos Emeralds (not Knuckles). She can crack
+  emerald seals (see §6).
+- **Silver** — psychic. Can place a time-lock seal on an emerald, can FORESEE
+  Eggman's actual current objective and tell the player about it by name in
+  dialog, and can "rewind" (undo) recent world deeds — only human-readable
+  deeds, presented as a list the player picks from.
+- **Eggman** — the antagonist, but a social character too: you can talk, trade,
+  scheme and even work for him. Runs the whole RTS layer (§5). Lives in a
+  seaside villa (used by a story arc, §8).
+- **Metal Sonic** — has his own hostile AI: hunts characters on sight. When
+  beaten he breaks down and must be evacuated — Eggman or a repair robot comes
+  to fetch him, or he limps home. Can be reprogrammed to your side via quests.
+- **Big** — fisherman, homebody. **Blaze, Shadow, Vector, Amy, Cream** — free
+  roamers with their own personalities (Vector runs a detective agency, Amy has
+  a romance arc, etc.).
+- Homebodies (Tails, Big, Knuckles) rarely leave home unless something is
+  attacked nearby. Roamers wander but return home for the night.
 
-**Поведение в мире:**
-- Идущий NPC, оказавшись рядом с Соником (<6.5u), **останавливается и
-  приветствует**; собеседник в диалоге замирает.
-- Приветствия и реплики — **баблами над головой**, пауза 3–7 с между репликами.
-- NPC **могут отказываться** помогать или идти компаньоном (20+ уникальных
-  отказов на персонажа, `REFUSALS`).
-- Бои NPC — **анимированные спин-прыжки «как у Соника»** (`npcAttackAnim`).
-- Gossip-система: NPC сплетничают о **реальных событиях мира** (окно 8 минут,
-  адаптивная длительность реплик).
+**NPC behavior rules (MUST):**
+- Characters roam freely, fight badniks they encounter, pick up emeralds they
+  find, and rally to defend each other when Eggman attacks someone.
+- A walking NPC that comes near Sonic **stops walking and greets him**; an NPC
+  in conversation stands still.
+- Ambient speech (greetings, gossip, seal hints) appears as **speech bubbles
+  above heads**, with a natural 3–7 second pause between lines — never a wall
+  of instantly-swapping text.
+- Every character has **20+ unique greeting lines and 20+ unique refusal
+  lines**. Characters have the right to REFUSE: to help, to give, to follow as
+  companion — refusals are in-character and varied.
+- NPCs gossip about **real recent world events** (who attacked whom, who found
+  an emerald), not canned lines.
+- When NPCs fight, they attack with **animated spin-jump attacks like Sonic's**,
+  not by standing still while numbers happen.
 
-## 5. Социальная система
+## 4. SOCIAL SIMULATION & DIALOG
 
-- `affinity`/`rel` с каждым персонажем, статусы: знакомый → друг → … → брак /
-  развод (алименты Эми, опека над чао и пр. — см. поля §14).
-- Компаньонская система: NPC может ходить с Сониками как компаньон (или отказать).
-- Репутация, обещания (`promises`), долги (`debt`), подарки, розыгрыши, схемы.
-- **Анти-спам наградных опций:** повторное выпрашивание награды — кулдаун 90 с
-  (`rewardTimes`/`actCd`).
-- Супер-цепочки (`superActs.ts`): война/перемирие с Эггманом, ограбления,
-  контракты на постройку, доставки, свадебная арка Эми, sonadow-арка и т.д.
+- Per-character relationship value and status ladder (stranger → friend → best
+  friend → romance/marriage where appropriate; divorce, alimony, custody drama
+  are allowed as comedic content). Reputation, promises, debts, gifts, pranks.
+- A companion system: ask a character to travel with you (they may refuse).
+- Dialog is a **tree of hand-written options**. Every option is colored by
+  **semantic meaning**: green = friendly/agree, red = aggressive/refuse,
+  yellow = neutral/question, purple-blue = special (schemes, psychic, shady),
+  gold = money/deals. Keep this color language consistent everywhere.
+- Options can be gated by conditions (relationship level, reputation, items,
+  emeralds held, war state, buildings existing…). A gated option either hides
+  or shows locked with an honest reason.
+- Long unique story chains per character: wars and truces with Eggman, heists,
+  construction contracts, deliveries, a wedding arc, rivalry arcs, crossover
+  jokes. Each chain is multi-step with real world consequences.
+- **Anti-spam rule:** any option that yields rewards goes on cooldown (~90s);
+  characters call out begging.
+- A small "hang out" node per character for casual unique interactions
+  (questions, compliments, roasts, signature tricks). Do NOT pad it with
+  generic templated stories/debates/games.
 
-## 6. Диалоговый движок и DSL
+## 5. EGGMAN RTS LAYER (runs live while you play)
 
-Дерево `rootLevel` в `game.ts`; каждая опция = `[текст, цвет, токены-эффекты,
-подуровень, req-гейт]`.
+Eggman autonomously builds and wages war in real time; the player can watch,
+interfere, sabotage or cooperate.
 
-### 6.1 Цветовая семантика опций (эталон v2 — вердикт владельца)
-Цвета опций — **семантические** (v2-схема): зелёный = дружелюбно/согласие,
-красный = агрессия/отказ, жёлтый = нейтрально/вопрос, фиолетовый/синий = особые
-(магия/интрига), золотой = деньги/сделки. Слабые версии (v6+) теряли эту схему —
-восстановлена как канон.
+**Economy:**
+- Buildings: main base (3 upgrade tiers), robot factories, resource mines
+  (a mine looks like a big Eggman-branded drill), defense turrets. He CANNOT
+  build on or under water.
+- Resources: scrap/parts → cores → drives (tiered); mines produce, factories
+  consume to build robots. Tier-2 base unlocks **repair robots** that fix his
+  buildings and units; Eggman can also repair things personally.
+- A late-game super-unit (a colossus robot) he builds when rich.
 
-### 6.2 Req-гейты (`evalReq`) — префиксы условий
-`building:`, `eggcore:`, `eggdrive:`, `eggstock:`, `emerald`, `faction:`,
-`item:`, `master`, `nost:`, `rel:`, `relmax:`, `rep:`, `repmax:`, `stash:`,
-`struct:`, `tornado:`, `war:`. Невыполненный гейт либо прячет опцию, либо
-показывает её заблокированной с честной причиной (`soft`).
+**Military doctrine (MUST):**
+- Placement follows a **tactic: cluster / spread / remote**, and he SWITCHES
+  tactic after losing ~3 buildings — not pure random, not fixed.
+- Turrets are always placed next to his own buildings. Defense priority:
+  base > factories > mines (he panics about his last mine).
+- Attacks go out as **squads of 3–6**: one heavy lead unit plus small scout
+  escorts. Units spawn at the edge of buildings, not inside them.
+- **Silent launch:** the victim gets an attack alert only when a squad actually
+  reaches them, not at launch time.
+- Raid victims ROTATE between characters — never endlessly the same target.
+- Orders system: defend / patrol / hunt; troops can be recalled and rallied.
 
-### 6.3 Словарь токенов-исполнителей (полный)
-`BANKEM BOMB BOUNTY BUILD: BUILDCOL BUYPARTS: CALLNPC: CANCELDELIVERY CHAOREPAIR
-CHARGEM: CONTEST: CONTRACT: DEBT: DELIVER: DESTROY DESTROY: DRONES EGGGUARD
-EGGHUNT EGGJOB: EGGMASTER EGGREPAIR EGGREPAIRALL EGGSCOUT EVACUATE FESTIVAL
-FIREWALL FIX: FLY FORESEE FORTIFY FREEZEUNITS FULFIL GIVECHAOS: GIVEGEM:
-HACKUNIT HEISTPARTS HELPOUT: HOME: INTERCEPT INVESTIGATE JAMMINES MOOD ORDER:
-PACT: PATROL: PERSUADE: PLEAD PRANK: PROMISE: RAID: RALLY RECALL RETAKEMASTER
-REVERT ROB ROB: ROUGEBREAK SABOTAGE SALVAGE SCORCH SHELTER SILVERSEAL SPY:
-STEALMETAL STORE: TAKEEM TORNADO TOWTANK TRUCE UNMETAL UPGRADE: VILLA: WAR
-WARPUNIT WITHDRAW:`
+**Emerald hunting (MUST, exact flow):**
+- Scout units search for emeralds lying in the world. A scout that finds one
+  **locks it in a cage on the spot** (it cannot carry it). Then **Eggman
+  personally flies in and carries the WHOLE cage away under his Eggmobile**.
+- Sonic's first hit on carrying-Eggman knocks the cage loose (no damage);
+  the second hit starts a real fight. Regular badniks never touch emeralds.
 
-Примечания: `PERSUADE:` — вероятностные убеждения с гейтами; `VILLA:` — стадии
-арки виллы (§10); `CHARGEM:` — зарядка камней; `HELPOUT:` — просьбы о помощи
-(могут быть отклонены).
+## 6. CHAOS EMERALDS & MASTER EMERALD
 
-## 7. RTS-слой Эггмана
+- 7 Chaos Emeralds spawn in random spots across the island (plus occasional
+  decoy fakes). Each emerald exists in exactly ONE copy at all times — pocket,
+  altar, NPC hands, Eggman's vault, or ground; never duplicated.
+- Characters, Eggman and the player all compete for them; rumors/sightings
+  spread so everyone (including the player, via gossip) can hunt.
+- Some emeralds are **sealed**: a slowly rotating magic ring around the gem
+  with a floating hint bubble stating the unlock condition (a puzzle, a deed,
+  a time lock). Rouge can crack seals; Silver can ADD a time-lock seal;
+  **Eggman cracks a seal in a long 60-second channel that shoots a pillar of
+  light into the sky** — visible from across the map so you can race to stop
+  him.
+- **The emerald bank is the ancient altar on the plaza** — the original one,
+  not a new vault building. It has one pillar per emerald. Tails' workshop
+  projects a protective shield over the altar; if the workshop falls, the
+  shield drops and Eggman's units can steal from the altar (a courier robot
+  physically carries the gem away — interceptable).
+- Depositing: pressing the action key anywhere on the altar deposits ALL
+  pocketed emeralds at once — **no menu**. Withdrawing: press the action key
+  right at a specific pillar to take that one emerald. The HUD prompt is
+  honest: it warns when the altar is unguarded (Knuckles too far).
+- Collecting all 7 unlocks Super Sonic.
+- The **Master Emerald** sits on its own shrine (see Knuckles, §3). Stealing it
+  requires physically being there — no remote theft. If stolen, Knuckles hunts
+  it and Rouge goes treasure-hunting.
 
-### 7.1 Экономика
-- Постройки: **база (T1→T3), фабрики, шахты, турели, дома**; шахта — **большой
-  бур в эггман-раскраске** (не серая коробка).
-- Ресурсы: `eggmanParts` / `eggmanCores` / `eggmanDrives`; фабрики производят
-  роботов, шахты — ресурсы; на T2 базы — **ремонтные роботы** (чинят здания и
-  юнитов); Эггман и сам умеет чинить.
-- Колосс (`colossus`) — супер-юнит поздней стадии (`BUILDCOL`).
+## 7. QUESTS
 
-### 7.2 Тактики размещения (вердикт: не чистый рандом, но и не фикс)
-`eggmanTactic ∈ {cluster, spread, remote}`; смена тактики после **3+ потерь**
-(`tacticLosses`). **Турели — всегда возле своих построек.** Оборона по
-приоритету: база > фабрики > шахты (особенно последняя шахта).
+- Quests are given through dialog and tracked in a quest HUD panel.
+- Variety: fetch/deliveries with couriers that actually walk the world and can
+  be robbed, construction contracts, bounties, sabotage missions for/against
+  Eggman, festivals, war campaigns. Quest chains end with unique memorable
+  finales, not "thanks, here's 50 rings".
 
-### 7.3 Юниты и атаки
-- Типы: `motobug`, `buzzer`, `eggtank`, `eggmobile`, `eggcarrier`, `turret`,
-  `colossus`, ремроботы; приказы `defend / patrol / hunt`.
-- **Отряды 3–6**: тяжёлый лид + эггмобили-разведчики; спаун **на краю построек**
-  (не из центра).
-- **Тихий запуск:** тревога у цели — только при контакте юнита с целью
-  (d < 55), не в момент отправки.
-- **Ротация жертв:** цели производственных рейдов чередуются (не вечный Тейлз).
-- NPC сбегаются на ралли защищать атакованного.
+## 8. STORY ARCS (multi-stage, timed, with endings)
 
-### 7.4 Охота за изумрудами
-Разведчики (`EGGSCOUT`) ищут камни; найденный камень робот **запирает в клетку
-на месте** (клетка по нормали поверхности), после чего **Эггман лично прилетает
-и уносит ЦЕЛУЮ клетку под Эггмобилем**. Первый удар Соника по несущему Эггману
-**выбивает клетку без урона**, второй — начинает драку. Простые бадники изумруды
-не трогают (только спец-логика клеток).
+Include at least one full arc as a template for more. The reference arc —
+**"Eggman's Villa Scam"**:
 
-### 7.5 Метал-ИИ
-Metal Sonic — автономный охотник на персонажей; атакует сразу при встрече. При
-поломке (`metalDown`) — **эвакуация**: Эггман или ремробот забирает его, либо
-Метал уползает сам. Можно перепрограммировать (`metalReprogrammed`).
+1. Eggman announces he's building a luxury villa — but builds it in the wrong
+   spot, scamming the contractor.
+2. Vector investigates and uncovers the offshore "totally legal business".
+3. Amy and Cream walk to the housewarming party → Eggman **blows up his own
+   villa for the insurance money** — with guests nearby.
+4. Three endings via persuasion checks with Eggman (harder after the
+   explosion): forgive him / join the scam / expose him.
 
-## 8. Изумруды Хаоса и Master Emerald
+Arc rules: stages advance on timers and world conditions WHILE the player
+plays; characters physically walk to scenes; stages are visible in the world
+(construction, explosion, crowds), not just in text; multiple endings.
 
-- 7 изумрудов в **случайных местах** + decoy-камни; слухи о местах —
-  `emeraldSightings`; часть камней охраняется персонажами или головоломкой.
-- **Печати** (`buildSealRing` — вращающееся кольцо в своей плоскости, не клетка):
-  - типы `cond` (условие) / `glyph`; над запечатанным камнем — **бабл с условием
-    снятия**;
-  - **Rouge** вскрывает печати (`ROUGEBREAK` → `brokenSeals`);
-  - **Silver** ставит time-lock (`SILVERSEAL` → `extraSeals`);
-  - **Eggman** вскрывает долго — **60 секунд со столбом света в небо**
-    (`updateSealCracking`), видно издалека — можно успеть добежать;
-  - единая проверка `isSealed()`.
-- **Банк изумрудов = ОРИГИНАЛЬНЫЙ алтарь плазы** (жёсткий вердикт: НЕ vault, НЕ
-  отдельный pedestal). Мастерская Тейлза даёт алтарю **щит**; при снятом щите
-  юниты Эггмана могут красть из банка (курьер `courierUnitId`).
-  - Сдача камней: **[E] в любом месте пьедестала — кладёт все карманные камни
-    разом, без меню** (владелец отменил меню).
-  - Забор: **[E] у конкретного столбика** (<2.6u) — берёшь камень этого столбика.
-  - Промпт честный: если Наклз дальше 26u — алтарь «unguarded».
-- Дедупликация: камень существует в одном экземпляре (спавн только если никем
-  не владеется; миграции чинят дубли).
-- **Master Emerald** — свой алтарь, Наклз на посту (§4); кража возможна только
-  контактно (дистанционная кража — баг, исправлен).
+## 9. UI / UX
 
-## 9. Квест-система
+- HUD: rings, lives, boost meter, quest tracker, contextual action prompts.
+- Speech bubbles in the 3D world above heads; dialog UI with the semantic
+  color scheme (§4).
+- Pause menu with save/load. **Save export/import works through a copy-paste
+  text modal** (browser download/upload may be blocked in embedded iframes —
+  do not rely on file downloads).
+- Autosave. Save format must be versioned and migratable so old saves load
+  after updates.
 
-- Невидимый трекер `h.quest` + `questsDone`; квесты выдаются диалогами.
-- Контракты (`CONTRACT:`), доставки (`DELIVER:` / `CANCELDELIVERY`), bounty,
-  война/перемирие (`WAR` / `TRUCE` / `PACT:`), фестивали.
-- Авиапочта-финиш и прочие уникальные концовки цепочек — сохранены из ранних
-  версий.
+## 10. QUALITY BAR
 
-## 10. Сюжетная арка «Вилла Эггмана» (реализована, эталон будущих арок)
-
-Вилла Эггмана **остаётся** в игре (строка «remove eggman's house» из старого
-промпта отменена владельцем). Арка-скам по плану владельца, стейт
-`villaArc {stage, t, houseId, sinceSeq}`, тикер `updateVillaArc`, токены
-`VILLA:start/investigate/neighbors/confront/joinin/forgive`:
-
-1. **Стадии 1→2:** Эггман «строит виллу» не там, где обещал — скам с подрядом.
-2. **2.5→3:** Vector идёт расследовать и вскрывает офшорную схему («легальное
-   дело»).
-3. **3.5→4:** Amy и Cream идут на новоселье → Эггман **взрывает виллу** ради
-   страховки (при соседях!).
-4. **Развязки (3 шт.)** у Эггмана через `PERSUADE:`-гейты (после взрыва убедить
-   сложнее): простить / присоединиться к скаму / вывести на чистую воду.
-
-Будущие арки строить по этому же образцу: стейт в `social`, тикер, токены,
-многостадийность, несколько развязок. Предложенные (владелец ещё не выбрал):
-«Кража века» (Руж и Master Emerald), «Выборы мэра острова», арка Метала
-«Кто я без копии?».
-
-## 11. Генеративный слой `genActs` (сжат по вердикту)
-
-Оставлены **только базовые категории с уникальным контентом**: Вопросы,
-Комплименты, Оскорбления + уникальные трюки — всё свёрнуто в один узел
-«Hang out». Категории Истории/Дебаты/Игры **удалены с закладкой** (комментарий в
-`genActs.ts`): возвращать их можно **только как полностью уникальные
-многоэтапные деревья диалогов**, никакого шаблонного филлера.
-
-## 12. UI / UX
-
-- HUD: кольца, жизни, шкала буста, трекер квестов.
-- Баблы над головами NPC (приветствия, gossip, условия печатей).
-- **Экспорт/импорт сейва — только через модалку копировать/вставить**
-  (sandbox-iframe превью молча блокирует скачивание файлов; download-кнопки
-  бесполезны). `exportSaveText()` / `importSaveText()` в `save.ts`, модалка в
-  `App.tsx`, хук `Game.exportSaveNow()`.
-
-## 13. Сейвы
-
-`save.ts`: версионированные миграции — каждое новое поле `social` обязано иметь
-миграцию со значением по умолчанию; сейвы старых версий должны загружаться.
-
-## 14. Стейт мира `social` (контрольный список полей)
-
-`affinity status talks topicIdx roastIdx flirtIdx schemeIdx wins losses gifts
-tricked marriages divorces mood debt lastAct rel companion faction masterEmerald
-knucklesTrickedTimer amyAlimonyOwed chaoCustody framedForEmerald
-metalReprogrammed eggmanRank sonadowStage amyMarriageStage bigFishCaught
-chiliDogs chaosControlUnlocked worldEvents seenLines seen quest questsDone inv
-structures structSeq tornadoLevel warState raidFlags reputation lastDestroyed
-promises homeStashes rewardTimes delivery deliveriesDone builderStock
-eggmanParts eggmanCores eggmanDrives economyTicks buildJobs colossusReady
-colossusBuilds units unitSeq defenders raidAlert orders repairRobots
-emeraldCaptured scoutTarget carriedEmeralds npcEmeralds eggmanEmeralds
-eggmanCarrying eggmanHasMaster lowProfile emeraldSightings turretKills
-workshopGarrison bankEmeralds inTransitEmerald courierUnitId npcRings
-bankPledges eggmanTactic cagedEmeralds brokenSeals extraSeals metalDown villaArc
-tacticLosses baseProduction factoryProduction`
-
-## 15. Жёсткие вердикты владельца (НЕ НАРУШАТЬ)
-
-1. Банк изумрудов = **оригинальный алтарь плазы** (не vault, не pedestal);
-   мастерская = щит.
-2. Пьедестал **без меню**: сдача — [E] всем пьедесталом, забор — [E] у столбика.
-3. **Вилла Эггмана остаётся** как контент (арка §10).
-4. `genActs` — сжат; Истории/Дебаты/Игры возвращать только как полностью
-   уникальные многоэтапные деревья.
-5. Цвета диалоговых опций — семантика **v2**.
-6. Клетки/курьерство изумрудов — ровно по схеме §7.4.
-7. Наклз 90–95 % у Master Emerald; за чаос-камнями ходит Rouge.
-8. Печати: Rouge вскрывает, Silver ставит time-lock, Эггман — 60 с со столбом
-   света.
-9. Тактики Эггмана cluster/spread/remote со сменой при потерях; турели у
-   построек.
-10. Тревога — только при контакте; отряды 3–6; ротация жертв.
-11. NPC: остановка+приветствие вблизи, баблы над головой, паузы 3–7 с, 20+
-    приветствий и 20+ отказов на персонажа, право отказать.
-12. Бои NPC — спин-прыжки.
-13. Silver: undo только читаемых деяний; FORESEE называет реальную цель по имени.
-14. Анти-спам наград (кулдаун).
-15. Усиливать именно **полевые** пружины/дуги колец.
-16. Экспорт/импорт сейва — модалкой (не download).
-17. Контент не вырезать; никакого филлера.
-
-## 16. Известные хвосты / бэклог
-
-- Плавающий, не воспроизведённый баг: фриз Тейлза после разрушения мастерской
-  (наблюдение, см. `BUGS.md`).
-- Выбор следующей арки за владельцем (§10, три кандидата).
-- Полный бэклог и история багов — `BUGS.md` (Г1–Г43, все ✅).
-
-## 17. Как проверять (QA-процесс, проверено в деле)
-
-- `./node_modules/.bin/tsc` и `vite build` должны быть зелёными.
-- Headless-скриншоты/симуляции: `scripts/*.mjs` (`@sparticuz/chromium` +
-  `puppeteer-core`; rAF в headless замораживается между CDP-вызовами, поэтому
-  **динамика тестируется только прогоном `g.update(1/60)×N` внутри одного
-  `evaluate`**, клавиатурные тесты движения невалидны).
-- QA-хук `window.__qa` (создаётся в конструкторе `Game`): `tp` (телепорт),
-  `build`, `structs`, `paths`, `exportSaveNow`.
-- Галерея скриншотов: `shots/` (29 кадров + `captions.json` + `index.html`,
-  генератор `scripts/gallery.mjs`).
+- Everything above must coexist simultaneously in one running world: Sonic's
+  platforming, 12 autonomous NPCs, the full Eggman RTS economy and the emerald
+  war — all live, all the time.
+- No dead options, no placeholder text, no systems that only pretend to exist.
+- Performance: must stay smooth in a browser with all systems active.
