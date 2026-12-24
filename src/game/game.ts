@@ -20,6 +20,7 @@ import { QUESTS, questById } from "./quests";
 import { STRUCTURES, ITEMS, UNITS, type ItemId, type Structure } from "./inventory";
 import { snapTree, superTree, barterTree } from "./superActs";
 import { moodLabel } from "./social";
+import { DBG } from "./debug"; // DBG: modular debug layer (see debug.ts header)
 
 const POOL_LINES = (Object.values(TOPICS) as [string, string][][]).reduce((s, l) => s + l.length, 0)
   + (Object.values(FLIRTS) as [string, string][][]).reduce((s, l) => s + l.length, 0)
@@ -1957,6 +1958,7 @@ export class Game {
       structs: () => this.structs.map((st) => ({ kind: st.s.kind, owner: st.s.owner, x: st.s.x, y: st.s.y, z: st.s.z })),
       paths,
     };
+    DBG.attach(this); // DBG hook
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -2363,7 +2365,9 @@ export class Game {
       this.raf = requestAnimationFrame(loop);
       const dt = Math.min(0.05, (t - this.last) / 1000);
       this.last = t;
-      try { this.update(dt); } catch (err) { console.error(err); }
+      const steps = Math.max(1, Math.min(32, Math.round(DBG.timeScale))); // DBG: time acceleration
+      try { for (let i = 0; i < steps; i++) this.update(dt); } catch (err) { console.error(err); }
+      DBG.frame(this, dt); // DBG hook: freecam camera + samplers/watchdog
       this.render();
     };
     this.raf = requestAnimationFrame(loop);
@@ -2409,6 +2413,7 @@ export class Game {
     if (this.fpsAcc > 0.5) { this.hud.fps = Math.round(this.fpsN / this.fpsAcc); this.fpsAcc = 0; this.fpsN = 0; }
     const inp = this.input;
     inp.poll();
+    DBG.hijackInput(inp, dt); // DBG hook: freecam consumes input, Sonic idles
     if (inp.pressed.has("inventory") && !this.paused && !this.dialog && !this.flight) this.toggleInventory();
     if (inp.pressed.has("pause") && this.onPauseRequest) { this.onPauseRequest(); }
     if (this.paused) {
@@ -6937,7 +6942,10 @@ export class Game {
         }
         continue;
       }
-      if (d2 > 350 * 350) continue;
+      // Д1 FIX: the 350u LOD cull froze every far-away CHARACTER solid (Amy/Rouge
+      // never roamed, Knuckles "stood like a statue"). NPCs are only 12 cheap AI
+      // ticks — they stay alive at any distance; props/badniks still cull.
+      if (d2 > 350 * 350 && e.kind !== "npc") continue;
       switch (e.kind) {
         case "spring": if (e.timer > 0) { e.timer -= dt; const top = e.obj.getObjectByName("top"); if (top) top.position.y = 0.5 + Math.max(0, e.timer) * 2.3; } break;
         case "dashring": e.obj.rotateZ(dt * 2); break;
@@ -6969,10 +6977,11 @@ export class Game {
             if (e.spinAnimT! <= 0) e.obj.rotation.x = 0;
             break;
           }
-          if ((e.policySteerT ?? 0) > 0) { e.policySteerT! -= dt; break; } // ведёт emerald-политика
+          if ((e.policySteerT ?? 0) > 0) { e.policySteerT! -= dt; DBG.tr(e.npcId, "policy-steer"); break; } // ведёт emerald-политика
           // RESTORE v17 (обзор): собеседник останавливается и смотрит на Соника —
           // никакого убегания посреди разговора.
           if (this.dialog?.npc === e) {
+            DBG.tr(e.npcId, "in-dialog");
             e.roamTarget = null;
             e.obj.rotation.y += angleDiff(e.obj.rotation.y, Math.atan2(this.p.x - e.pos.x, this.p.z - e.pos.z)) * Math.min(1, dt * 8);
             const gyd = Math.max(heightAt(e.pos.x, e.pos.z), 0);
@@ -7044,6 +7053,7 @@ export class Game {
 
           // 1. Knocked out state after losing a duel
           if ((e.koTimer ?? 0) > 0) {
+            DBG.tr(id, "knocked-out");
             e.koTimer! -= dt;
             e.obj.rotation.y += dt * 8;
             e.obj.rotation.z = 0.45;
@@ -7066,12 +7076,13 @@ export class Game {
           e.obj.rotation.z = 0;
 
           // Autonomous construction owns the builder's movement until the job is done.
-          if (soc.buildJobs.some((j) => j.owner === id)) break;
+          if (soc.buildJobs.some((j) => j.owner === id)) { DBG.tr(id, "building"); break; }
 
           // 1b. ANY character fights an Egg machine they can see, wherever they are.
           if (id !== "eggman" && id !== "metal" && soc.faction !== "eggman") {
             const threat = soc.units.find((u) => Math.hypot(u.x - e.pos.x, u.z - e.pos.z) < 30);
             if (threat) {
+              DBG.tr(id, "fight-eggunit");
               const td = Math.hypot(threat.x - e.pos.x, threat.z - e.pos.z);
               if (td > 4.5) this.escortWalk(e, threat.x, threat.z, meta.speed * 0.85, dt);
               else {
@@ -7113,6 +7124,7 @@ export class Game {
 
           // 3. Live 3D Duel AI ("Beat their ass" mode!)
           if (e.dueling) {
+            DBG.tr(id, "duel");
             if (d2 > 140 * 140 || this.state === "dead") {
               e.dueling = false;
               break;
@@ -7147,6 +7159,7 @@ export class Game {
 
           // 4. Companion Mode (follows Sonic around the zone & fights enemies!)
           if (soc.companion === id) {
+            DBG.tr(id, "companion");
             const behindX = px - this.facing.x * 3.8 + this.facing.z * 1.8;
             const behindZ = pz - this.facing.z * 3.8 - this.facing.x * 1.8;
             const cdx = behindX - e.pos.x, cdz = behindZ - e.pos.z;
@@ -7189,6 +7202,7 @@ export class Game {
 
           // 5. Tricked Knuckles sprinting away to the decoy.
           if (id === "knuckles" && soc.knucklesTrickedTimer > 0) {
+            DBG.tr(id, "decoy-sprint");
             const decoyX = e.home!.x - 65, decoyZ = e.home!.z + 55;
             this.escortWalk(e, decoyX, decoyZ, 18, dt);
             const gy = heightAt(e.pos.x, e.pos.z);
@@ -7201,6 +7215,7 @@ export class Game {
 
           // 6a. Social visit: walk over to another character to chat or trade
           if (e.visitTarget && (e.visitT ?? 0) > 0) {
+            DBG.tr(id, "visit-walk");
             e.visitT! -= dt;
             const tgt = (e.visitT! > 8 ? e.visitTarget : e.home) ?? e.home!;
             const arrived = this.escortWalk(e, tgt.x, tgt.z, meta.speed * 0.42, dt);
@@ -7222,6 +7237,7 @@ export class Game {
           // 6a2. A built home changes the resident's routine.
           const ownedHouse = this.structs.find((st) => st.s.kind === "house" && st.s.owner === id);
           if (ownedHouse && !e.dueling) {
+            DBG.tr(id, "own-house");
             const homeShift = isNight || (Math.floor(t / 75 + e.id) % 4 === 0);
             const tx = homeShift ? ownedHouse.s.x + (isNight ? -3 : 2.5) : e.home!.x;
             const tz = homeShift ? ownedHouse.s.z + (isNight ? -1.2 : -1) : e.home!.z;
@@ -7256,6 +7272,7 @@ export class Game {
             }
           }
           if (curfew && e.home) {
+            DBG.tr(id, "curfew-home");
             const arrived = this.escortWalk(e, e.home.x, e.home.z, meta.speed * 0.3, dt);
             if (arrived) {
               const wy = Math.max(heightAt(e.pos.x, e.pos.z), 0);
@@ -7292,11 +7309,15 @@ export class Game {
               } else if (emeraldHunt && Math.random() < 0.6) {
                 const free = this.ents.find((en) => en.kind === "emerald" && en.alive && !this.save.emeralds[en.id] && !soc.npcEmeralds[String(en.id)] && !this.emeraldGuards(en.id));
                 if (free) { e.roamTarget = { x: free.pos.x, z: free.pos.z }; e.roamT = 60; }
+              } else if (id === "amy" && Math.random() < 0.75) {
+                // Д1 (вердикт владельца): Эми роумит, «но не много» — больше половины
+                // шансов она пропускает и остаётся у дома.
               } else {
-                const range = id === "rouge" ? 420 : 320;
+                const range = id === "rouge" ? 420 : id === "amy" ? 150 : 320;
                 // Rouge roams the corridor between her own post and Knuckles' altar.
-                const anchorX = id === "rouge" ? -11 : 0;
-                const anchorZ = id === "rouge" ? -324 : 0;
+                // Amy keeps her walks short and close to her own place.
+                const anchorX = id === "rouge" ? -11 : id === "amy" ? (e.home?.x ?? 0) : 0;
+                const anchorZ = id === "rouge" ? -324 : id === "amy" ? (e.home?.z ?? 0) : 0;
                 const a = Math.random() * Math.PI * 2, dd = 60 + Math.random() * range;
                 e.roamTarget = { x: clamp(anchorX + Math.cos(a) * dd, -950, 950), z: clamp(anchorZ + Math.sin(a) * dd, -950, 950) };
                 e.roamT = 40;
@@ -7313,6 +7334,7 @@ export class Game {
             }
             if (e.roamTarget) {
               e.roamT! -= dt;
+              DBG.tr(id, "roam-walk");
               const arrived = this.escortWalk(e, e.roamTarget.x, e.roamTarget.z, meta.speed * 0.5, dt);
               if (arrived || (e.roamT ?? 0) <= 0) {
                 const found = this.ents.find((en) => en.kind === "emerald" && en.alive && !this.save.emeralds[en.id] &&
@@ -7345,6 +7367,7 @@ export class Game {
 
           // 6d. Standard patrol / idle around home
           const near = d2 < 140;
+          DBG.tr(id, near ? "idle-near-sonic" : "patrol-home");
           if (!near && e.home) {
             const patrolR = id === "knuckles" ? 2.5 : 5.5;
             const tx = e.home.x + Math.cos(t * 0.35 + e.phase) * patrolR;
