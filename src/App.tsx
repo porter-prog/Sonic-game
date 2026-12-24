@@ -7,6 +7,7 @@ import { audio } from "./game/audio";
 import { MISSIONS , exportSaveText, importSaveText } from "./game/save";
 import { ALL_NPCS, NPC_META, getDynamicTitle } from "./game/social";
 import { TOTAL_LINES, TOTAL_ACTIONS, TOTAL_MECH_ACTIONS } from "./game/game";
+import DebugPanel from "./DebugPanel"; // DBG: modular debug layer
 
 const TOTAL_MECHANIC = TOTAL_MECH_ACTIONS;
 
@@ -96,6 +97,7 @@ export default function App() {
       )}
 
       {game && screen === "playing" && <HUD game={game} />}
+      {game && screen === "playing" && <DebugPanel />} {/* DBG */}
 
       {saveModal && (
         <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/60" onClick={() => setSaveModal(null)}>
