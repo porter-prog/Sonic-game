@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sonic — скриншоты QA</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #101418; color: #e8edf2; font: 14px/1.45 system-ui, sans-serif; }
+  header { position: sticky; top: 0; z-index: 5; display: flex; gap: 12px; align-items: center; flex-wrap: wrap;
+           padding: 12px 18px; background: #161c22ee; backdrop-filter: blur(6px); border-bottom: 1px solid #2a3340; }
+  h1 { font-size: 16px; margin: 0; } h1 b { color: #4fc3f7; }
+  input { background: #0d1116; color: #e8edf2; border: 1px solid #2a3340; border-radius: 8px; padding: 7px 12px; width: 300px; }
+  .count { opacity: .6; }
+  main { display: grid; grid-template-columns: repeat(auto-fill, minmax(370px, 1fr)); gap: 14px; padding: 16px; }
+  .card { margin: 0; background: #161c22; border: 1px solid #2a3340; border-radius: 12px; overflow: hidden; }
+  .card img { display: block; width: 100%; aspect-ratio: 16/9; object-fit: cover; cursor: zoom-in; transition: transform .15s; }
+  .card a:hover img { transform: scale(1.02); }
+  figcaption { padding: 9px 12px 11px; }
+  .name { font-weight: 700; font-family: ui-monospace, monospace; font-size: 12.5px; color: #9fd8ff; display: flex; justify-content: space-between; gap: 8px; }
+  .time { color: #7d8896; font-weight: 400; }
+  .cap { margin-top: 3px; color: #c3ccd6; }
+  .hidden { display: none; }
+</style></head><body>
+<header>
+  <h1>🎮 <b>Sonic QA</b> — галерея скриншотов (restore v1 → v17)</h1>
+  <input id="q" placeholder="фильтр: ангар, бустер, меню…" autofocus>
+  <span class="count" id="count">29 шт.</span>
+</header>
+<main id="grid">
+
+  <figure class="card" data-name="01-menu.png стартовое меню — первый тест headless-рендера (webgl/swiftshader работает)">
+    <a href="01-menu.png" target="_blank" title="Открыть в полном размере"><img loading="lazy" src="01-menu.png" alt="01-menu.png"></a>
+    <figcaption>
+      <div class="name">01-menu.png <span class="time">01.10, 06:29</span></div>
+      <div class="cap">Стартовое меню — первый тест headless-рендера (WebGL/swiftshader работает)</div>
+    </figcaption>
+  </figure>
+
+  <figure class="card" data-name="02-gameplay.png геймплей после start adventure: соник, hud, миникарта, туториал">
+    <a href="02-gameplay.png" target="_blank" title="Открыть в полном размере"><img loading="lazy" src="02-gameplay.png" alt="02-gameplay.png"></a>
+    <figcaption>
+      <div class="name">02-gameplay.png <span class="time">01.10, 06:29</span></div>
+      <div class="cap">Геймплей после START ADVENTURE: Соник, HUD, миникарта, туториал</div>
+    </figcaption>
+  </figure>
+
+  <figure class="card" data-name="03-move.png проверка движения: 2.5 сек удержания w после спавна">
+    <a href="03-move.png" target="_blank" title="Открыть в полном размере"><img loading="lazy" src="03-move.png" alt="03-move.png"></a>
+    <figcaption>
+      <div class="name">03-move.png <span class="time">01.10, 06:29</span></div>
+      <div class="cap">Проверка движения: 2.5 сек удержания W после спавна</div>
+    </figcaption>
+  </figure>
+
+  <figure class="card" data-name="04-booster-arrow.png г6 после фикса: стрелка бустера теперь указывает в сторону ускорения (в сторону дорожки колец)">
+    <a href="04-booster-arrow.png" target="_blank" title="Открыть в полном размере"><img loading="lazy" src="04-booster-arrow.png" alt="04-booster-arrow.png"></a>
+    <figcaption>
+      <div class="name">04-booster-arrow.png <span class="time">01.10, 06:29</span></div>
+      <div class="cap">Г6 ПОСЛЕ ФИКСА: стрелка бустера теперь указывает В сторону ускорения (в сторону дорожки колец)</div>
+    </figcaption>
+  </figure>
+
+  <figure class="card" data-name="05-hangar-front.png г1/г2 после фикса: фасад цельный — пилоны, перемычка, ворота закрыты (соник далеко), мерцания нет">
+    <a href="05-hangar-front.png" target="_blank" title="Открыть в полном размере"><img loading="lazy" src="05-hangar-front.png" alt="05-hangar-front.png"></a>
+    <figcaption>
+      <div class="name">05-hangar-front.png <span class="time">01.10, 06:29</span></div>
+      <div class="cap">Г1/Г2 ПОСЛЕ ФИКСА: фасад цельный — пилоны, перемычка, ворота закрыты (Соник далеко), мерцания нет</div>
+    </figcaption>
+  </figure>
+
+  <figure class="card" data-name="06-hangar-door-open.png новое: ворота-рольставни сами поднимаются при подходе (<11 юнитов); порог-аппарель перед входом">
+    <a href="06-hangar-door-open.png" target="_blank" title="Открыть в полном размере"><img loading="lazy" src="06-hangar-door-open.png" alt="06-hangar-door-open.png"></a>
+    <figcaption>
+      <div class="name">06-hangar-door-open.png <span class="time">01.10, 06:29</span></div>
+      <div class="cap">НОВОЕ: ворота-рольставни сами поднимаются при подходе (<11 юнитов); порог-аппарель перед входом</div>
+    </figcaption>
+  </figure>
+
+  <figure class="card" data-name="07-hangar-inside.png г3/г4 после фикса: внутри — камера близко, крыша не исчезает (призрак 22%), соник стоит на полу">
+    <a href="07-hangar-inside.png" target="_blank" title="Открыть в полном размере"><img loading="lazy" src="07-hangar-inside.png" alt="07-hangar-inside.png"></a>
+    <figcaption>
+      <div class="name">07-hangar-inside.png <span class="time">01.10, 06:29</span></div>
+      <div class="cap">Г3/Г4 ПОСЛЕ ФИКСА: внутри — камера близко, крыша не исчезает (призрак 22%), Соник стоит НА полу</div>
+    </figcaption>
+  </figure>
+
+  <figure class="card" data-name="08-hangar-back-side.png г1 после фикса: тыл и бок без дыр, крыша снова непрозрачная после выхода, фронтон-козырёк">
+    <a href="08-hangar-back-side.png" target="_blank" title="Открыть в полном размере"><img loading="lazy" src="08-hangar-back-side.png" alt="08-hangar-back-side.png"></a>
+    <figcaption>
+      <div class="name">08-hangar-back-side.png <span class="time">01.10, 06:29</span></div>
+      <div class="cap">Г1 ПОСЛЕ ФИКСА: тыл и бок без дыр, крыша снова непрозрачная после выхода, фронтон-козырёк</div>
+    </figcaption>
+  </figure>
+
+  <figure class="card" data-name="09-quest-tracker.png после фикса (глубокая сверка v11→v12): трекер квестов снова виден — v12 удалила заполнение h.quest, панель была невидима 5 версий">
+    <a href="09-quest-tracker.png" target="_blank" title="Открыть в полном размере"><img loading="lazy" src="09-quest-tracker.png" alt="09-quest-tracker.png"></a>
+    <figcaption>
+      <div class="name">09-quest-tracker.png <span class="time">01.10, 06:29</span></div>
+      <div class="cap">ПОСЛЕ ФИКСА (глубокая сверка v11→v12): трекер квестов снова виден — v12 удалила заполнение h.quest, панель была невидима 5 версий</div>
+    </figcaption>
+  </figure>
+
+  <figure class="card" data-name="10-shrine-prompt.png г11 после: единый промпт у алтаря — deposit/withdraw со счётчиками banked/carried">
+    <a href="10-shrine-prompt.png" target="_blank" title="Открыть в полном размере"><img loading="lazy" src="10-shrine-prompt.png" alt="10-shrine-prompt.png"></a>
+    <figcaption>
+      <div class="name">10-shrine-prompt.png <span class="time">01.10, 06:29</span></div>
+      <div class="cap">Г11 ПОСЛЕ: единый промпт у алтаря — deposit/withdraw со счётчиками banked/carried</div>
+    </figcaption>
+  </figure>
+
+  <figure class="card" data-name="11-shrine-menu.png г11 после: полноценное меню алтаря — положить один/все, взять один/все; авто-сброса больше нет">
+    <a href="11-shrine-menu.png" target="_blank" title="Открыть в полном размере"><img loading="lazy" src="11-shrine-menu.png" alt="11-shrine-menu.png"></a>
+    <figcaption>
+      <div class="name">11-shrine-menu.png <span class="time">01.10, 06:29</span></div>
+      <div class="cap">Г11 ПОСЛЕ: полноценное МЕНЮ алтаря — положить один/все, взять один/все; авто-сброса больше нет</div>
+    </figcaption>
+  </figure>
+
+  <figure class="card" data-name="12-shrine-deposited.png г11 после: сквозной тест клавишами — положил все (банк 3), забрал все обратно (тупик v-версий мёртв)">
+    <a href="12-shrine-deposited.png" target="_blank" title="Открыть в полном размере"><img loading="lazy" src="12-shrine-deposited.png" alt="12-shrine-deposited.png"></a>
+    <figcaption>
+      <div class="name">12-shrine-deposited.png <span class="time">01.10, 06:29</span></div>
+      <div class="cap">Г11 ПОСЛЕ: сквозной тест клавишами — положил все (банк 3), забрал ВСЕ обратно (тупик v-версий мёртв)</div>
+    </figcaption>
+  </figure>
+
+  <figure class="card" data-name="13-gossip-events.png новое (запрос владельца из промпта v3): зональная болтовня реагирует на реальные события мира — эми и тейлз обсуждают атаку egg walker из журнала worldevents">
+    <a href="13-gossip-events.png" target="_blank" title="Открыть в полном размере"><img loading="lazy" src="13-gossip-events.png" alt="13-gossip-events.png"></a>
+    <figcaption>
+      <div class="name">13-gossip-events.png <span class="time">01.10, 06:29</span></div>
+      <div class="cap">НОВОЕ (запрос владельца из промпта v3): зональная болтовня реагирует на РЕАЛЬНЫЕ события мира — Эми и Тейлз обсуждают атаку Egg Walker из журнала worldEvents</div>
+    </figcaption>
+  </figure>
+
+  <figure class="card" data-name="14-gencategories.png возвращено (v4→отрезано v7): генеративные категории диалога снова в игре (просьбы/подколки/истории/дебаты/комплименты/оскорбления) — счётчик честный: 12 510 уникальных строк вместо 1926">
+    <a href="14-gencategories.png" target="_blank" title="Открыть в полном размере"><img loading="lazy" src="14-gencategories.png" alt="14-gencategories.png"></a>
+    <figcaption>
+      <div class="name">14-gencategories.png <span class="time">01.10, 06:29</span></div>
+      <div class="cap">ВОЗВРАЩЕНО (v4→отрезано v7): генеративные категории диалога снова в игре (просьбы/подколки/истории/дебаты/комплименты/оскорбления) — счётчик честный: 12 510 уникальных строк вместо 1926</div>
+    </figcaption>
+  </figure>
+
+  <figure class="card" data-name="15-hangout-folded.png разгадка v7: генеративный слой сохранён, но свёрнут в один узел [7] «hang out…» — корень диалога чист (квест/супер/обмены/сюжет), принцип «filler = small percentage» соблюдён, счётчик честный 12 510">
+    <a href="15-hangout-folded.png" target="_blank" title="Открыть в полном размере"><img loading="lazy" src="15-hangout-folded.png" alt="15-hangout-folded.png"></a>
+    <figcaption>
+      <div class="name">15-hangout-folded.png <span class="time">01.10, 06:29</span></div>
+      <div class="cap">Разгадка v7: генеративный слой сохранён, но свёрнут в один узел [7] «Hang out…» — корень диалога чист (квест/супер/обмены/сюжет), принцип «filler = small percentage» соблюдён, счётчик честный 12 510</div>
+    </figcaption>
+  </figure>
+
+  <figure class="card" data-name="16-walkin-test.png г7 после: сквозной тест — вход в ангар пешком без прыжка (порог+пол шагаются), соник на полу py=+0.9, мастерская цела (вход не атака), мебель блокирует">
+    <a href="16-walkin-test.png" target="_blank" title="Открыть в полном размере"><img loading="lazy" src="16-walkin-test.png" alt="16-walkin-test.png"></a>
+    <figcaption>
+      <div class="name">16-walkin-test.png <span class="time">01.10, 06:29</span></div>
+      <div class="cap">Г7 ПОСЛЕ: сквозной тест — вход в ангар ПЕШКОМ без прыжка (порог+пол шагаются), Соник на полу py=+0.9, мастерская ЦЕЛА (вход не атака), мебель блокирует</div>
+    </figcaption>
+  </figure>
+
+  <figure class="card" data-name="17-ceiling-solid.png г8 после: потолок изнутри цельный (doubleside, без призрака) — серый свод арки, никакого неба; крыша больше никогда не тает">
+    <a href="17-ceiling-solid.png" target="_blank" title="Открыть в полном размере"><img loading="lazy" src="17-ceiling-solid.png" alt="17-ceiling-solid.png"></a>
+    <figcaption>
+      <div class="name">17-ceiling-solid.png <span class="time">01.10, 06:29</span></div>
+      <div class="cap">Г8 ПОСЛЕ: потолок изнутри ЦЕЛЬНЫЙ (DoubleSide, без призрака) — серый свод арки, никакого неба; крыша больше никогда не тает</div>
+    </figcaption>
+  </figure>
+
+  <figure class="card" data-name="18-hangout-compressed.png вердикт владельца исполнен: hang out сжат до 4 категорий (вопросы/трюки/комплименты/оскорбления); истории/дебаты/игры удалены с закладкой «вернуть только как уникальные многоэтапные деревья»; счётчик честный 8 454">
+    <a href="18-hangout-compressed.png" target="_blank" title="Открыть в полном размере"><img loading="lazy" src="18-hangout-compressed.png" alt="18-hangout-compressed.png"></a>
+    <figcaption>
+      <div class="name">18-hangout-compressed.png <span class="time">01.10, 06:29</span></div>
+      <div class="cap">ВЕРДИКТ ВЛАДЕЛЬЦА исполнен: Hang out сжат до 4 категорий (Вопросы/Трюки/Комплименты/Оскорбления); истории/дебаты/игры удалены с закладкой «вернуть только как уникальные многоэтапные деревья»; счётчик честный 8 454</div>
+    </figcaption>
+  </figure>
+
+  <figure class="card" data-name="19-pillar-take.png вердикт (сессия 23): меню пьедестала удалено — [e] у конкретного столбика забирает именно его камень; промпт «take the … off this pillar»; сдача — весь пьедестал">
+    <a href="19-pillar-take.png" target="_blank" title="Открыть в полном размере"><img loading="lazy" src="19-pillar-take.png" alt="19-pillar-take.png"></a>
+    <figcaption>
+      <div class="name">19-pillar-take.png <span class="time">01.10, 06:29</span></div>
+      <div class="cap">ВЕРДИКТ (сессия 23): меню пьедестала удалено — [E] у конкретного СТОЛБИКА забирает именно его камень; промпт «Take the … off this pillar»; сдача — весь пьедестал</div>
+    </figcaption>
+  </figure>
+
+  <figure class="card" data-name="20-panel-flush.png г9 после: дэш-панель лежит заподлицо со склоном (нормаль рельефа применена — считалась с v1, но не использовалась)">
+    <a href="20-panel-flush.png" target="_blank" title="Открыть в полном размере"><img loading="lazy" src="20-panel-flush.png" alt="20-panel-flush.png"></a>
+    <figcaption>
+      <div class="name">20-panel-flush.png <span class="time">01.10, 06:29</span></div>
+      <div class="cap">Г9 ПОСЛЕ: дэш-панель лежит ЗАПОДЛИЦО со склоном (нормаль рельефа применена — считалась с v1, но не использовалась)</div>
+    </figcaption>
+  </figure>
+
+  <figure class="card" data-name="21-file-preview.png проверено: однофайловая сборка dist/index.html играется прямо с диска (file://) — start, localstorage, игра тикает, 0 ошибок">
+    <a href="21-file-preview.png" target="_blank" title="Открыть в полном размере"><img loading="lazy" src="21-file-preview.png" alt="21-file-preview.png"></a>
+    <figcaption>
+      <div class="name">21-file-preview.png <span class="time">01.10, 06:29</span></div>
+      <div class="cap">ПРОВЕРЕНО: однофайловая сборка dist/index.html играется прямо с диска (file://) — START, localStorage, игра тикает, 0 ошибок</div>
+    </figcaption>
+  </figure>
+
+  <figure class="card" data-name="22-save-buttons.png новое: export/import save в паузе — сейв переносится файлом между превью/file:// и присылается в чат для точного воспроизведения багов">
+    <a href="22-save-buttons.png" target="_blank" title="Открыть в полном размере"><img loading="lazy" src="22-save-buttons.png" alt="22-save-buttons.png"></a>
+    <figcaption>
+      <div class="name">22-save-buttons.png <span class="time">01.10, 06:29</span></div>
+      <div class="cap">НОВОЕ: Export/Import Save в паузе — сейв переносится файлом между превью/file:// и присылается в чат для точного воспроизведения багов</div>
+    </figcaption>
+  </figure>
+
+  <figure class="card" data-name="23-egg-drill.png обзор: шахта эггмана = большой бур (эггман-раскраска, полосы опасности, вращение вокруг y, второй бур на t3); тактика cluster подтверждена — постройки кучно у базы">
+    <a href="23-egg-drill.png" target="_blank" title="Открыть в полном размере"><img loading="lazy" src="23-egg-drill.png" alt="23-egg-drill.png"></a>
+    <figcaption>
+      <div class="name">23-egg-drill.png <span class="time">01.10, 06:29</span></div>
+      <div class="cap">ОБЗОР: шахта Эггмана = БОЛЬШОЙ БУР (эггман-раскраска, полосы опасности, вращение вокруг Y, второй бур на T3); тактика cluster подтверждена — постройки кучно у базы</div>
+    </figcaption>
+  </figure>
+
+  <figure class="card" data-name="24-seal-ring.png обзор: запечатанные камни — золотая печать на земле по нормали склона (кривая левитирующая клетка удалена)">
+    <a href="24-seal-ring.png" target="_blank" title="Открыть в полном размере"><img loading="lazy" src="24-seal-ring.png" alt="24-seal-ring.png"></a>
+    <figcaption>
+      <div class="name">24-seal-ring.png <span class="time">01.10, 06:29</span></div>
+      <div class="cap">ОБЗОР: запечатанные камни — золотая ПЕЧАТЬ на земле по нормали склона (кривая левитирующая клетка удалена)</div>
+    </figcaption>
+  </figure>
+
+  <figure class="card" data-name="25-field-cage.png обзор: полевая клетка робота с камнем (эггман прилетит забирать; соник ломает атакой) + печать под жёлтым на фоне">
+    <a href="25-field-cage.png" target="_blank" title="Открыть в полном размере"><img loading="lazy" src="25-field-cage.png" alt="25-field-cage.png"></a>
+    <figcaption>
+      <div class="name">25-field-cage.png <span class="time">01.10, 06:29</span></div>
+      <div class="cap">ОБЗОР: полевая КЛЕТКА робота с камнем (Эггман прилетит забирать; Соник ломает атакой) + печать под жёлтым на фоне</div>
+    </figcaption>
+  </figure>
+
+  <figure class="card" data-name="26-shrine-cable.png обзор: t2+ мастерская — силовые кабели на пилонах от задней стены к алтарю изумрудов (провис, изоляторы)">
+    <a href="26-shrine-cable.png" target="_blank" title="Открыть в полном размере"><img loading="lazy" src="26-shrine-cable.png" alt="26-shrine-cable.png"></a>
+    <figcaption>
+      <div class="name">26-shrine-cable.png <span class="time">01.10, 06:29</span></div>
+      <div class="cap">ОБЗОР: T2+ мастерская — силовые кабели на пилонах от задней стены к алтарю изумрудов (провис, изоляторы)</div>
+    </figcaption>
+  </figure>
+
+  <figure class="card" data-name="27-eggman-cage-carry.png (эггман укатился из кадра — привязка клетки под эггмобиль кодо-идентична проверенному master-камню; увидите вживую)">
+    <a href="27-eggman-cage-carry.png" target="_blank" title="Открыть в полном размере"><img loading="lazy" src="27-eggman-cage-carry.png" alt="27-eggman-cage-carry.png"></a>
+    <figcaption>
+      <div class="name">27-eggman-cage-carry.png <span class="time">01.10, 06:29</span></div>
+      <div class="cap">(Эггман укатился из кадра — привязка клетки под Эггмобиль кодо-идентична проверенному Master-камню; увидите вживую)</div>
+    </figcaption>
+  </figure>
+
+  <figure class="card" data-name="28-sealed-bubble.png обзор: постоянный промпт-бабл над запечатанным камнем («sealed — awaken 4 more glyph stones»); печать-кольцо больше не проворачивается под землю">
+    <a href="28-sealed-bubble.png" target="_blank" title="Открыть в полном размере"><img loading="lazy" src="28-sealed-bubble.png" alt="28-sealed-bubble.png"></a>
+    <figcaption>
+      <div class="name">28-sealed-bubble.png <span class="time">01.10, 06:29</span></div>
+      <div class="cap">ОБЗОР: постоянный промпт-бабл НАД запечатанным камнем («Sealed — awaken 4 more glyph stones»); печать-кольцо больше не проворачивается под землю</div>
+    </figcaption>
+  </figure>
+
+  <figure class="card" data-name="29-villa-boom.png сюжетная арка «вилла эггмана»: кульминация — эггман взорвал виллу при соседях (страховка!); баблы эггмана/крим/эми + фид с уликами вектора">
+    <a href="29-villa-boom.png" target="_blank" title="Открыть в полном размере"><img loading="lazy" src="29-villa-boom.png" alt="29-villa-boom.png"></a>
+    <figcaption>
+      <div class="name">29-villa-boom.png <span class="time">01.10, 06:34</span></div>
+      <div class="cap">СЮЖЕТНАЯ АРКА «ВИЛЛА ЭГГМАНА»: кульминация — Эггман взорвал виллу при соседях (страховка!); баблы Эггмана/Крим/Эми + фид с уликами Вектора</div>
+    </figcaption>
+  </figure>
+</main>
+<script>
+  const q = document.getElementById("q"), cards = [...document.querySelectorAll(".card")];
+  q.addEventListener("input", () => {
+    const v = q.value.trim().toLowerCase();
+    let n = 0;
+    for (const c of cards) { const hit = !v || c.dataset.name.includes(v); c.classList.toggle("hidden", !hit); if (hit) n++; }
+    document.getElementById("count").textContent = n + " шт.";
+  });
+</script>
+</body></html>
